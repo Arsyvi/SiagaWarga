@@ -1,0 +1,297 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Akun Warga — SiagaWarga</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="766e4f41b63a6ae3===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#B70011',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DC2626',
+        'light-on-primary-container': '#FFF6F5',
+        'light-secondary': '#904D00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE932C',
+        'light-on-secondary-container': '#663500',
+        'light-tertiary': '#005E8D',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#0078B2',
+        'light-on-tertiary-container': '#F3F8FF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F7',
+        'light-on-background': '#281715',
+        'light-surface': '#FFF8F7',
+        'light-surface-dim': '#F3D3CF',
+        'light-surface-bright': '#FFF8F7',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF0EE',
+        'light-surface-container': '#FFE9E6',
+        'light-surface-container-high': '#FFE2DE',
+        'light-surface-container-highest': '#FBDBD7',
+        'light-on-surface': '#281715',
+        'light-surface-variant': '#FFDAD6',
+        'light-on-surface-variant': '#5C403C',
+        'light-outline': '#916F6B',
+        'light-outline-variant': '#E6BDB8',
+        'light-inverse-surface': '#3F2C29',
+        'light-inverse-on-surface': '#FFEDEA',
+        'light-inverse-primary': '#FFB4AB',
+        'dark-primary': '#FFB4AB',
+        'dark-on-primary': '#690005',
+        'dark-primary-container': '#DC2626',
+        'dark-on-primary-container': '#FFF6F5',
+        'dark-secondary': '#FFB77D',
+        'dark-on-secondary': '#4D2600',
+        'dark-secondary-container': '#D97707',
+        'dark-on-secondary-container': '#3C1C00',
+        'dark-tertiary': '#90CDFF',
+        'dark-on-tertiary': '#003450',
+        'dark-tertiary-container': '#0078B2',
+        'dark-on-tertiary-container': '#F3F8FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1F0F0D',
+        'dark-on-background': '#FBDBD7',
+        'dark-surface': '#1F0F0D',
+        'dark-surface-dim': '#1F0F0D',
+        'dark-surface-bright': '#493432',
+        'dark-surface-container-lowest': '#190A08',
+        'dark-surface-container-low': '#281715',
+        'dark-surface-container': '#2D1B19',
+        'dark-surface-container-high': '#382523',
+        'dark-surface-container-highest': '#44302E',
+        'dark-on-surface': '#FBDBD7',
+        'dark-surface-variant': '#5C403C',
+        'dark-on-surface-variant': '#E6BDB8',
+        'dark-outline': '#AC8884',
+        'dark-outline-variant': '#5C403C',
+        'dark-inverse-surface': '#FBDBD7',
+        'dark-inverse-on-surface': '#3F2C29',
+        'dark-inverse-primary': '#BF0715',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '20px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;family=Instrument+Sans:wght@400;600;700&amp;family=Space+Mono:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen w-full max-w-[390px] mx-auto bg-light-surface flex flex-col justify-between p-page-margin gap-gutter-lg">
+
+    <!-- Contextual Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <a href="../beranda-siaga/BerandaSiaga.html" aria-label="Kembali ke Beranda Siaga" class="w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface flex items-center justify-center shrink-0 hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <div class="min-w-0">
+          <h1 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">Akun Warga</h1>
+          <p class="font-body text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Desa Sukamaju • RT 04 / RW 02</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col gap-gutter-md">
+
+      <!-- Identity Block -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center gap-gutter-md">
+        <div class="w-14 h-14 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 font-headline text-headline-md" data-design-text-token="headline-md">
+          BS
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">Budi Santoso</h2>
+          <span class="self-start inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">Warga Terdaftar • RT 04</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- Data Warga & Alamat -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Data &amp; Alamat</h3>
+          <a href="../lengkapi-data/LengkapiData.html" class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-primary hover:underline shrink-0">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+            <span data-design-text-token="label-sm">Ubah Data</span>
+          </a>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant">
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Nomor NIK</span>
+          <span class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">3201120405850003</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant">
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Alamat Rumah</span>
+          <span class="font-body text-body-md text-light-on-surface text-pretty" data-design-text-token="body-md">Jl. Melati No. 12, Desa Sukamaju</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs pt-gutter-xs border-t border-light-outline-variant">
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Patokan</span>
+          <span class="font-body text-body-md text-light-on-surface text-pretty" data-design-text-token="body-md">Pagar hijau depan pos kamling</span>
+        </div>
+      </section>
+
+      <!-- Pengaturan Siaga -->
+      <section class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+        <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Pengaturan Siaga</h3>
+
+        <button type="button" role="switch" aria-checked="true" class="setting-toggle w-full min-h-[56px] flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant text-left">
+          <div class="min-w-0">
+            <p class="font-title text-label-lg text-light-on-surface" data-design-text-token="label-lg">Bunyi Sirine Tetangga</p>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Bunyikan alarm saat ada siaga RT 04</p>
+          </div>
+          <span class="toggle-track w-12 h-7 rounded-full bg-light-primary p-1 flex items-center justify-end shrink-0 transition-colors duration-state-change ease-state-change">
+            <span class="w-5 h-5 rounded-full bg-light-on-primary shadow-sm"></span>
+          </span>
+        </button>
+
+        <button type="button" role="switch" aria-checked="true" class="setting-toggle w-full min-h-[56px] flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant text-left">
+          <div class="min-w-0">
+            <p class="font-title text-label-lg text-light-on-surface" data-design-text-token="label-lg">Lokasi GPS Otomatis</p>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Sertakan titik lokasi saat darurat</p>
+          </div>
+          <span class="toggle-track w-12 h-7 rounded-full bg-light-primary p-1 flex items-center justify-end shrink-0 transition-colors duration-state-change ease-state-change">
+            <span class="w-5 h-5 rounded-full bg-light-on-primary shadow-sm"></span>
+          </span>
+        </button>
+      </section>
+
+      <!-- Mode Pengelola (Admin & Owner) -->
+      <section class="grid grid-cols-2 gap-gutter-sm">
+        <a href="../panel-admin/PanelAdmin.html" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm flex items-center gap-gutter-sm hover:bg-light-surface-container-low">
+          <span class="w-9 h-9 rounded-md bg-light-surface-container-high text-light-tertiary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">admin_panel_settings</span>
+          </span>
+          <span class="font-title text-label-lg text-light-on-surface" data-design-text-token="label-lg">Panel Admin</span>
+        </a>
+
+        <a href="../panel-owner/PanelOwner.html" class="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-gutter-sm flex items-center gap-gutter-sm hover:bg-light-surface-container-low">
+          <span class="w-9 h-9 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">shield_person</span>
+          </span>
+          <span class="font-title text-label-lg text-light-on-surface" data-design-text-token="label-lg">Panel Owner</span>
+        </a>
+      </section>
+
+      <!-- Logout CTA -->
+      <a href="../masuk-siagawarga/MasukSiagaWarga.html" role="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-light-error-container hover:bg-light-surface-variant text-light-on-error-container font-label text-label-lg transition-transform duration-state-change ease-state-change active:scale-[0.97]">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+        <span data-design-text-token="label-lg">Keluar dari Akun</span>
+      </a>
+
+    </main>
+
+    <!-- Bottom Location Footer -->
+    <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+      <div class="flex items-center gap-gutter-xs text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+        <span class="font-body text-body-md" data-design-text-token="body-md">Jl. Melati No. 12, Sukamaju</span>
+      </div>
+      <span class="font-mono text-mono-md text-light-tertiary" data-design-text-token="mono-md">GPS AKTIF</span>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const toggles = document.querySelectorAll('.setting-toggle');
+      toggles.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const isChecked = btn.getAttribute('aria-checked') === 'true';
+          const next = !isChecked;
+          btn.setAttribute('aria-checked', next ? 'true' : 'false');
+          const track = btn.querySelector('.toggle-track');
+          if (track) {
+            if (next) {
+              track.classList.remove('bg-light-outline-variant', 'justify-start');
+              track.classList.add('bg-light-primary', 'justify-end');
+            } else {
+              track.classList.remove('bg-light-primary', 'justify-end');
+              track.classList.add('bg-light-outline-variant', 'justify-start');
+            }
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
