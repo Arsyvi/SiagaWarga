@@ -23,11 +23,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/emergencies/{emergency}/respond', [EmergencyController::class, 'cancelRespond']);
     Route::post('/emergencies/{emergency}/resolve', [EmergencyController::class, 'resolve']);
 
-    // Fitur pengurus (Pak RT & Owner)
+    // Fitur pengurus (Ketua RT & Owner)
     Route::middleware('role:admin,owner')->prefix('admin')->group(function () {
         Route::get('/residents', [ResidentController::class, 'index']);
         Route::post('/residents', [ResidentController::class, 'store']);
         Route::put('/residents/{user}', [ResidentController::class, 'update']);
+        Route::delete('/residents/{user}', [ResidentController::class, 'destroy']);
         Route::post('/residents/{user}/suspend', [ResidentController::class, 'suspend']);
         Route::delete('/residents/{user}/suspend', [ResidentController::class, 'unsuspend']);
     });

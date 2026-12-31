@@ -10,6 +10,7 @@ use App\Models\UserReport;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -103,6 +104,26 @@ class ResidentController extends Controller
         return response()->json([
             'message' => "Data {$user->name} berhasil diperbarui.",
             'user' => new UserResource($user->fresh()->loadResidentStats()),
+        ]);
+    }
+
+    /**
+     * Hapus data warga beserta riwayat yang terkait.
+     */
+    public function destroy(Request $request, User $user): JsonResponse
+    {
+        $auth = $request->user();
+        $this->authorizeTarget($auth, $user, 'delete');
+
+        $name = $user->name;
+
+        DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
+            $user->delete();
+        });
+
+        return response()->json([
+            'message' => "Data {$name} berhasil dihapus.",
         ]);
     }
 
@@ -248,16 +269,26 @@ class ResidentController extends Controller
     /**
      * Aturan siapa boleh mengelola siapa (semua berada di satu perumahan):
      * - Owner: semua warga non-owner.
-     * - Pak RT (role admin): hanya warga biasa (role user).
+     * - Ketua RT (role admin): hanya warga biasa (role user).
      */
     private function authorizeTarget(User $actor, User $target, string $action = 'suspend'): void
     {
         if ($target->isOwner()) {
-            abort(403, $action === 'update' ? 'Data Owner tidak dapat diubah.' : 'Owner tidak dapat disuspend.');
+            $message = match ($action) {
+                'update' => 'Data Owner tidak dapat diubah.',
+                'delete' => 'Owner tidak dapat dihapus.',
+                default => 'Owner tidak dapat disuspend.',
+            };
+            abort(403, $message);
         }
 
         if ($target->id === $actor->id) {
-            abort(422, 'Anda tidak dapat melakukan tindakan ini pada akun sendiri.');
+            $message = match ($action) {
+                'update' => 'Anda tidak dapat mengubah data akun sendiri.',
+                'delete' => 'Anda tidak dapat menghapus akun sendiri.',
+                default => 'Anda tidak dapat mensuspend akun sendiri.',
+            };
+            abort(422, $message);
         }
 
         if ($actor->isOwner()) {
@@ -265,9 +296,12 @@ class ResidentController extends Controller
         }
 
         if ($target->role !== User::ROLE_USER) {
-            abort(403, $action === 'update'
-                ? 'Pak RT hanya dapat mengubah data warga biasa.'
-                : 'Pak RT hanya dapat mensuspend warga biasa.');
+            $message = match ($action) {
+                'update' => 'Ketua RT hanya dapat mengubah data warga biasa.',
+                'delete' => 'Ketua RT hanya dapat menghapus data warga biasa.',
+                default => 'Ketua RT hanya dapat mensuspend warga biasa.',
+            };
+            abort(403, $message);
         }
     }
 }

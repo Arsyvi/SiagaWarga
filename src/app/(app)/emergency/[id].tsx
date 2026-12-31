@@ -34,6 +34,7 @@ import {
   isStaffRole,
   timeAgo,
 } from '@/lib/format';
+import { useSirenSound } from '@/lib/use-siren-sound';
 
 const POLL_INTERVAL_MS = 4000;
 
@@ -112,6 +113,9 @@ export default function EmergencyDetailScreen() {
   const isActive = emergency?.is_active ?? false;
   const isMine = emergency?.is_mine ?? false;
 
+  // Suara & getaran sirine untuk korban selama siaga aktif.
+  useSirenSound(isActive && isMine && sirenOn);
+
   // Timer durasi siaga aktif (mm:ss).
   useEffect(() => {
     if (!isActive) return;
@@ -119,7 +123,7 @@ export default function EmergencyDetailScreen() {
     return () => clearInterval(timer);
   }, [isActive]);
 
-  // Getaran sirine untuk korban selama siaga aktif (tanpa library audio berat).
+  // Getaran sirine untuk korban selama siaga aktif.
   useEffect(() => {
     if (!isActive || !isMine || !sirenOn) return;
     if (Platform.OS === 'android') {
@@ -306,12 +310,12 @@ export default function EmergencyDetailScreen() {
                 <View style={styles.sirenTextWrap}>
                   <Text style={styles.sirenTitle}>Sirine Warga Berbunyi</Text>
                   <Text style={styles.sirenSubtitle}>
-                    Muncul otomatis di perangkat warga{' '}
+                    Suara sirine berbunyi di perangkat ini dan panggilan tampil di perangkat warga{' '}
                     {emergency.perumahan?.nama ?? 'perumahan Anda'}
                   </Text>
                 </View>
                 <Button
-                  title={sirenOn ? 'Matikan Getar Sirine' : 'Nyalakan Getar Sirine'}
+                  title={sirenOn ? 'Matikan Sirine' : 'Nyalakan Sirine'}
                   variant="secondary"
                   size="md"
                   icon={sirenOn ? 'volume-off' : 'volume-high'}

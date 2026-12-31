@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Emergency;
+use App\Models\EmergencyResponse;
 use App\Models\Perumahan;
 use App\Models\User;
+use App\Models\UserReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -16,9 +18,9 @@ class SiagaWargaTest extends TestCase
     private function makePerumahan(): Perumahan
     {
         return Perumahan::create([
-            'nama' => 'Perumahan Griya Asri',
-            'alamat' => 'Jl. Contoh No. 1',
-            'kota' => 'Bandung',
+            'nama' => 'Mutiara Gading Riviera',
+            'alamat' => 'Mutiara Gading Riviera',
+            'kota' => '',
         ]);
     }
 
@@ -162,7 +164,7 @@ class SiagaWargaTest extends TestCase
         $this->postJson('/api/admin/residents', $payload)->assertForbidden();
         $this->putJson("/api/admin/residents/{$adminLain->id}", $payload)->assertForbidden();
 
-        // Pak RT (role admin) menambah warga; perumahan_id dari request diabaikan dan masuk ke satu perumahan.
+        // Ketua RT (role admin) menambah warga; perumahan_id dari request diabaikan dan masuk ke satu perumahan.
         Sanctum::actingAs($admin);
         $create = $this->postJson('/api/admin/residents', $payload + ['perumahan_id' => 999999]);
         $create->assertCreated()
@@ -188,7 +190,7 @@ class SiagaWargaTest extends TestCase
             'email' => 'bukan-email',
         ]))->assertStatus(422)->assertJsonValidationErrors(['phone', 'email']);
 
-        // Pak RT dapat mengedit data warga biasa.
+        // Ketua RT dapat mengedit data warga biasa.
         $update = $this->putJson("/api/admin/residents/{$baruId}", [
             'name' => 'Warga Baru Diperbarui',
             'nik' => '3273017777770009',
@@ -203,7 +205,7 @@ class SiagaWargaTest extends TestCase
             ->assertJsonPath('user.email', 'warga.diperbarui@example.test')
             ->assertJsonPath('user.alamat', 'Blok E / No. 8');
 
-        // Pak RT tidak dapat mengedit sesama Pak RT, Owner, atau akun sendiri.
+        // Ketua RT tidak dapat mengedit sesama Ketua RT, Owner, atau akun sendiri.
         $this->putJson("/api/admin/residents/{$adminLain->id}", $payload)->assertForbidden();
         $this->putJson("/api/admin/residents/{$owner->id}", $payload)->assertForbidden();
         $this->putJson('/api/admin/residents/'.$admin->id, $payload)->assertStatus(422);
@@ -218,7 +220,7 @@ class SiagaWargaTest extends TestCase
         $ownerCreate->assertCreated()
             ->assertJsonPath('user.perumahan_id', $perumahan->id);
 
-        // Owner dapat mengedit data Pak RT (bukan owner) dan warga biasa.
+        // Owner dapat mengedit data Ketua RT (bukan owner) dan warga biasa.
         $this->putJson("/api/admin/residents/{$adminLain->id}", array_merge($payload, [
             'nik' => '3273017777770012',
             'phone' => '081277770012',
@@ -233,6 +235,65 @@ class SiagaWargaTest extends TestCase
         $this->getJson('/api/admin/residents?search=warga.diperbarui@example.test')
             ->assertOk()
             ->assertJsonPath('0.id', $baruId);
+    }
+
+    public function test_ketua_rt_dan_owner_bisa_menghapus_data_warga(): void
+    {
+        $perumahan = $this->makePerumahan();
+        $owner = $this->makeUser($perumahan, User::ROLE_OWNER);
+        $admin = $this->makeUser($perumahan, User::ROLE_ADMIN);
+        $adminLain = $this->makeUser($perumahan, User::ROLE_ADMIN);
+        $warga = $this->makeUser($perumahan);
+        $wargaKedua = $this->makeUser($perumahan);
+        $penolong = $this->makeUser($perumahan);
+
+        $emergency = Emergency::create([
+            'user_id' => $warga->id,
+            'perumahan_id' => $perumahan->id,
+            'category' => 'keamanan',
+            'message' => 'Darurat untuk diuji hapus.',
+            'status' => Emergency::STATUS_ACTIVE,
+            'triggered_at' => now(),
+        ]);
+        EmergencyResponse::create([
+            'emergency_id' => $emergency->id,
+            'user_id' => $penolong->id,
+            'responded_at' => now(),
+        ]);
+        UserReport::create([
+            'reporter_id' => $admin->id,
+            'reported_user_id' => $warga->id,
+            'reason' => 'Tes hapus data warga',
+            'days' => 3,
+            'suspended_until' => now()->addDays(3),
+        ]);
+
+        // Warga biasa tidak boleh menghapus data warga.
+        Sanctum::actingAs($warga);
+        $this->deleteJson("/api/admin/residents/{$wargaKedua->id}")->assertForbidden();
+
+        // Ketua RT tidak boleh menghapus Owner, sesama Ketua RT, atau akun sendiri.
+        Sanctum::actingAs($admin);
+        $this->deleteJson("/api/admin/residents/{$owner->id}")->assertForbidden();
+        $this->deleteJson("/api/admin/residents/{$adminLain->id}")->assertForbidden();
+        $this->deleteJson("/api/admin/residents/{$admin->id}")->assertStatus(422);
+
+        // Ketua RT dapat menghapus warga biasa beserta riwayat dan laporannya.
+        $delete = $this->deleteJson("/api/admin/residents/{$warga->id}");
+        $delete->assertOk();
+        $this->assertStringContainsString('berhasil dihapus', (string) $delete->json('message'));
+        $this->assertDatabaseMissing('users', ['id' => $warga->id]);
+        $this->assertDatabaseMissing('emergencies', ['id' => $emergency->id]);
+        $this->assertDatabaseMissing('emergency_responses', ['emergency_id' => $emergency->id]);
+        $this->assertDatabaseMissing('user_reports', ['reported_user_id' => $warga->id]);
+
+        // Owner dapat menghapus Ketua RT, tetapi bukan akun sendiri.
+        Sanctum::actingAs($owner);
+        $this->deleteJson("/api/admin/residents/{$owner->id}")->assertForbidden();
+        $this->deleteJson("/api/admin/residents/{$adminLain->id}")
+            ->assertOk()
+            ->assertJsonPath('message', "Data {$adminLain->name} berhasil dihapus.");
+        $this->assertDatabaseMissing('users', ['id' => $adminLain->id]);
     }
 
     public function test_alur_panic_button_respond_dan_selesai(): void
@@ -305,7 +366,7 @@ class SiagaWargaTest extends TestCase
 
         Sanctum::actingAs($admin);
 
-        // Pak RT tidak boleh mensuspend owner atau sesama Pak RT.
+        // Ketua RT tidak boleh mensuspend owner atau sesama Ketua RT.
         $this->postJson("/api/admin/residents/{$owner->id}/suspend", ['reason' => 'Tes', 'days' => 3])->assertForbidden();
         $this->postJson("/api/admin/residents/{$adminLain->id}/suspend", ['reason' => 'Tes', 'days' => 3])->assertForbidden();
 
@@ -367,7 +428,7 @@ class SiagaWargaTest extends TestCase
         $promote = $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'admin']);
         $promote->assertOk()
             ->assertJsonPath('user.role', 'admin');
-        $this->assertStringContainsString('Pak RT', (string) $promote->json('message'));
+        $this->assertStringContainsString('Ketua RT', (string) $promote->json('message'));
 
         $demote = $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'user']);
         $demote->assertOk()

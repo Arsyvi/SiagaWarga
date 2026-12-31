@@ -13,7 +13,7 @@ class UserSeeder extends Seeder
      * Data warga awal untuk satu perumahan.
      * Setiap warga masuk memakai NIK; kata sandi awal sama dengan NIK.
      * Owner (pemilik aplikasi) : 3273010101700001 (Budi Santoso)
-     * Pak RT (role admin)      : 3273010201750002 (Siti Rahayu)
+     * Ketua RT (role admin)    : 3273010201750002 (Siti Rahayu)
      * Warga                    : 3273010301800003 (Ahmad Fauzi) dan warga lain
      */
     public function run(): void

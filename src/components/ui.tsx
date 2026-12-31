@@ -663,7 +663,7 @@ export function AppModal({
       }}>
       <KeyboardAvoidingView
         style={styles.modalRoot}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
         <Pressable
           style={styles.modalBackdrop}
           onPress={() => {
@@ -692,7 +692,9 @@ export function AppModal({
             ) : null}
           </View>
           <ScrollView
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
             bounces={false}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.modalContent}>
@@ -788,7 +790,7 @@ export function ScreenFooter({
 }: {
   icon?: IconName;
   text: string;
-  right: string;
+  right?: string;
   rightColor?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -800,9 +802,11 @@ export function ScreenFooter({
           {text}
         </Text>
       </View>
-      <Text style={[styles.footerRight, { color: rightColor }]} numberOfLines={1}>
-        {right}
-      </Text>
+      {right ? (
+        <Text style={[styles.footerRight, { color: rightColor }]} numberOfLines={1}>
+          {right}
+        </Text>
+      ) : null}
     </View>
   );
 }

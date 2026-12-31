@@ -89,7 +89,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Pak RT (role admin) dan owner sama-sama boleh mengakses fitur pengurus.
+     * Ketua RT (role admin) dan owner sama-sama boleh mengakses fitur pengurus.
      */
     public function isStaff(): bool
     {

@@ -20,10 +20,11 @@ import { useAuth } from '@/contexts/auth-context';
 import { useEmergencies } from '@/contexts/emergency-context';
 import { api, ApiError, type Emergency } from '@/lib/api';
 import { CATEGORY_META, formatDateTimeWib, timeAgo } from '@/lib/format';
+import { useSirenSound } from '@/lib/use-siren-sound';
 
 /**
  * Layar penuh "PANGGILAN DARURAT" saat ada warga lain yang menekan tombol darurat.
- * Memakai getaran + dering visual (tanpa audio/library berat) agar ringan di HP lama.
+ * Memakai getaran + suara sirine + dering visual agar warga segera menyadari darurat.
  */
 export function IncomingCallOverlay() {
   const { incoming, dismissIncoming } = useEmergencies();
@@ -47,6 +48,8 @@ function IncomingCall({
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pulse] = useState(() => new Animated.Value(0));
+
+  useSirenSound(true);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {

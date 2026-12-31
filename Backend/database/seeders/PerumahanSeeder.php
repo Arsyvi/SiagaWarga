@@ -10,12 +10,11 @@ class PerumahanSeeder extends Seeder
     public function run(): void
     {
         // Aplikasi ini hanya dipakai untuk satu perumahan.
-        Perumahan::updateOrCreate(
-            ['nama' => 'Perumahan Griya Asri'],
-            [
-                'alamat' => 'Jl. Melati Raya No. 1, Sukamaju',
-                'kota' => 'Bandung',
-            ],
-        );
+        $perumahan = Perumahan::query()->oldest('id')->first() ?? new Perumahan();
+        $perumahan->fill([
+            'nama' => 'Mutiara Gading Riviera',
+            'alamat' => 'Mutiara Gading Riviera',
+            'kota' => '',
+        ])->save();
     }
 }

@@ -47,11 +47,12 @@ export const DEFAULT_PANIC_MESSAGES: Record<EmergencyCategory, string> = {
 export const ROLE_META: Record<Role, { label: string; description: string }> = {
   owner: {
     label: 'Owner',
-    description: 'Pemilik aplikasi. Dapat mengatur peran Pak RT dan memakai semua fitur.',
+    description: 'Pemilik aplikasi. Dapat mengatur peran Ketua RT dan memakai semua fitur.',
   },
   admin: {
-    label: 'Pak RT',
-    description: 'Pengurus RT perumahan. Dapat mensuspend warga serta menambah dan mengubah data warga.',
+    label: 'Ketua RT',
+    description:
+      'Pengurus RT perumahan. Dapat menambah, melihat, mengubah, menghapus, dan mensuspend data warga.',
   },
   user: {
     label: 'Warga',

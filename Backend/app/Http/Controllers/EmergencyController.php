@@ -174,7 +174,7 @@ class EmergencyController extends Controller
     }
 
     /**
-     * Akhiri panggilan darurat (oleh korban sendiri, Pak RT, atau Owner).
+     * Akhiri panggilan darurat (oleh korban sendiri, Ketua RT, atau Owner).
      */
     public function resolve(Request $request, Emergency $emergency)
     {
@@ -186,7 +186,7 @@ class EmergencyController extends Controller
 
         if ($emergency->user_id !== $user->id && ! $user->isStaff()) {
             return response()->json([
-                'message' => 'Hanya korban, Pak RT, atau Owner yang dapat mengakhiri panggilan ini.',
+                'message' => 'Hanya korban, Ketua RT, atau Owner yang dapat mengakhiri panggilan ini.',
             ], 403);
         }
 

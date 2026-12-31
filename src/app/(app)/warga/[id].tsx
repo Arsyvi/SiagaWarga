@@ -65,6 +65,9 @@ function WargaContent() {
   const [editVisible, setEditVisible] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [roleTarget, setRoleTarget] = useState<'admin' | 'user' | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
 
@@ -232,6 +235,35 @@ function WargaContent() {
     }
   };
 
+  const openDelete = () => {
+    setDeleteError(null);
+    setNotice(null);
+    setDeleteVisible(true);
+  };
+
+  const closeDelete = () => {
+    if (busy) return;
+    setDeleteVisible(false);
+    setDeleteError(null);
+  };
+
+  const submitDelete = async () => {
+    if (!resident || busy) return;
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await api.deleteResident(tokenValue, resident.id);
+      setDeleteVisible(false);
+      goBack();
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError ? err.message : 'Gagal menghapus data warga. Coba lagi.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const closeRole = () => {
     if (busy) return;
     setRoleTarget(null);
@@ -296,9 +328,10 @@ function WargaContent() {
   if (resident.role === 'owner') {
     restriction = 'Data Owner tidak dapat diubah dan perannya tidak dapat diganti.';
   } else if (isSelf) {
-    restriction = 'Anda tidak dapat mengubah data, mensuspend, atau mengubah peran akun sendiri.';
+    restriction =
+      'Anda tidak dapat mengubah data, mensuspend, menghapus, atau mengubah peran akun sendiri.';
   } else if (!isOwner && resident.role !== 'user') {
-    restriction = 'Pak RT hanya dapat mengubah dan mensuspend warga biasa.';
+    restriction = 'Ketua RT hanya dapat mengubah, mensuspend, dan menghapus warga biasa.';
   }
 
   const canModerate = restriction === null;
@@ -367,11 +400,7 @@ function WargaContent() {
             <InfoRow
               icon="home-city-outline"
               label="Perumahan"
-              value={
-                resident.perumahan
-                  ? `${resident.perumahan.nama}, ${resident.perumahan.kota}`
-                  : '-'
-              }
+              value={resident.perumahan?.nama ?? '-'}
             />
             <InfoRow
               icon="map-marker-outline"
@@ -432,7 +461,7 @@ function WargaContent() {
         <View style={styles.section}>
           <SectionTitle
             title="Tindakan Pengurus"
-            subtitle="Perbarui data warga, atau suspend agar tidak dapat memakai tombol darurat sementara waktu."
+            subtitle="Perbarui data warga, suspend agar tombol darurat terkunci sementara, atau hapus data warga."
           />
 
           {canModerate ? (
@@ -462,6 +491,14 @@ function WargaContent() {
                   onPress={openSuspend}
                 />
               )}
+              <Button
+                title="Hapus Data Warga"
+                variant="dangerOutline"
+                size="lg"
+                icon="trash-can-outline"
+                onPress={openDelete}
+                testID="delete-resident-button"
+              />
             </>
           ) : (
             <View style={styles.noteCard}>
@@ -477,12 +514,12 @@ function WargaContent() {
               </Text>
               <Text style={styles.roleDescription}>
                 {resident.role === 'admin'
-                  ? 'Cabut peran Pak RT agar warga ini kembali menjadi Warga biasa.'
-                  : 'Jadikan warga ini Pak RT agar dapat mensuspend warga serta menambah dan mengubah data warga.'}
+                  ? 'Cabut peran Ketua RT agar warga ini kembali menjadi Warga biasa.'
+                  : 'Jadikan warga ini Ketua RT agar dapat mengelola data warga serta mensuspend warga.'}
               </Text>
               {resident.role === 'admin' ? (
                 <Button
-                  title="Cabut Peran Pak RT"
+                  title="Cabut Peran Ketua RT"
                   variant="warning"
                   size="md"
                   icon="shield-remove"
@@ -494,7 +531,7 @@ function WargaContent() {
                 />
               ) : (
                 <Button
-                  title="Jadikan Pak RT"
+                  title="Jadikan Ketua RT"
                   variant="primary"
                   size="md"
                   icon="shield-account"
@@ -527,7 +564,6 @@ function WargaContent() {
               email: resident.email ?? '',
               alamat: resident.alamat ?? '',
             }}
-            perumahanName={resident.perumahan?.nama ?? 'Perumahan Anda'}
             busy={busy}
             error={editError}
             onClearError={() => setEditError(null)}
@@ -588,6 +624,37 @@ function WargaContent() {
         </ModalActions>
       </AppModal>
 
+      {/* Modal hapus data warga */}
+      <AppModal
+        visible={deleteVisible}
+        onClose={closeDelete}
+        dismissible={!busy}
+        title="Hapus Data Warga?"
+        subtitle={`${resident.name} akan dihapus permanen beserta riwayat panggilan daruratnya. Tindakan ini tidak dapat dibatalkan.`}>
+        {deleteError ? <Banner tone="danger" message={deleteError} /> : null}
+        <ModalActions>
+          <Button
+            title="Batal"
+            variant="secondary"
+            size="md"
+            disabled={busy}
+            onPress={closeDelete}
+            style={styles.flex}
+          />
+          <Button
+            title="Ya, Hapus"
+            variant="danger"
+            size="md"
+            icon="trash-can-outline"
+            loading={busy}
+            onPress={() => {
+              void submitDelete();
+            }}
+            style={styles.flexPrimary}
+          />
+        </ModalActions>
+      </AppModal>
+
       {/* Modal ubah peran (khusus Owner) */}
       <AppModal
         visible={roleTarget !== null}
@@ -596,8 +663,8 @@ function WargaContent() {
         title="Apakah Anda yakin?"
         subtitle={
           roleTarget === 'admin'
-            ? `${resident.name} akan menjadi Pak RT dan dapat mensuspend warga serta menambah dan mengubah data warga.`
-            : `${resident.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Pak RT.`
+            ? `${resident.name} akan menjadi Ketua RT dan dapat mengelola data warga serta mensuspend warga.`
+            : `${resident.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Ketua RT.`
         }>
         {roleError ? <Banner tone="danger" message={roleError} /> : null}
         <ModalActions>

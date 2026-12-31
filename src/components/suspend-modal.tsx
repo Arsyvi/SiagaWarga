@@ -32,9 +32,9 @@ const REASON_PRESETS = [
 ];
 
 /**
- * Modal "Atur Durasi Suspend" sesuai desain Stitch Panel Pak RT:
+ * Modal "Atur Durasi Suspend" sesuai desain Stitch Panel Ketua RT:
  * stepper durasi, chip cepat 1/3/7/14 hari, preset alasan, dan kolom alasan wajib.
- * Dipakai di Panel Pak RT maupun layar detail warga.
+ * Dipakai di Panel Ketua RT maupun layar detail warga.
  */
 export function SuspendModal({
   targetName,

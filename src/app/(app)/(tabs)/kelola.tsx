@@ -30,7 +30,7 @@ import {
   roleLabel,
 } from '@/lib/format';
 
-type AdminTab = 'warga' | 'tambah';
+type AdminTab = 'data' | 'tambah';
 
 function canModerateResident(resident: User, currentUser: User): boolean {
   if (resident.id === currentUser.id) return false;
@@ -58,7 +58,7 @@ function KelolaContent() {
   const currentUser = user as User;
   const isOwner = currentUser.role === 'owner';
 
-  const [tab, setTab] = useState<AdminTab>('warga');
+  const [tab, setTab] = useState<AdminTab>('data');
   const [residents, setResidents] = useState<User[]>([]);
   const [search, setSearch] = useState('');
 
@@ -360,7 +360,7 @@ function KelolaContent() {
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
-        title="Panel Pak RT"
+        title="Panel Ketua RT"
         subtitle={perumahanName}
         right={
           <Pressable
@@ -380,7 +380,7 @@ function KelolaContent() {
       <View style={styles.tabWrap}>
         <SegmentedControl
           options={[
-            { value: 'warga', label: 'Warga & Suspend' },
+            { value: 'data', label: 'Data Warga' },
             { value: 'tambah', label: 'Tambah Data Warga' },
           ]}
           value={tab}
@@ -392,7 +392,7 @@ function KelolaContent() {
         />
       </View>
 
-      {tab === 'warga' ? (
+      {tab === 'data' ? (
         <ScrollView
           style={styles.flex}
           contentContainerStyle={styles.content}
@@ -486,7 +486,6 @@ function KelolaContent() {
 
           <ResidentForm
             mode="create"
-            perumahanName={perumahanName}
             busy={createBusy}
             error={createError}
             onClearError={() => setCreateError(null)}
@@ -498,9 +497,9 @@ function KelolaContent() {
       <ScreenFooter
         icon="shield-account"
         text={
-          isOwner ? 'Akses Owner • Pemilik Aplikasi' : `Akses Pak RT • ${perumahanName}`
+          isOwner ? 'Akses Owner • Pemilik Aplikasi' : `Akses Ketua RT • ${perumahanName}`
         }
-        right={isOwner ? 'OWNER' : 'PAK RT'}
+        right={isOwner ? 'OWNER' : 'KETUA RT'}
       />
 
       {suspendTarget ? (

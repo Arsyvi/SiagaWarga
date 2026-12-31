@@ -19,8 +19,6 @@ type FieldErrors = Partial<Record<FieldKey, string>>;
 type ResidentFormProps = {
   mode: 'create' | 'edit';
   initialValues?: Partial<ResidentFormValues>;
-  /** Nama perumahan tunggal yang ditampilkan sebagai informasi terkunci. */
-  perumahanName?: string;
   busy: boolean;
   error?: string | null;
   onClearError?: () => void;
@@ -66,7 +64,6 @@ function FormSection({
 export function ResidentForm({
   mode,
   initialValues,
-  perumahanName,
   busy,
   error,
   onClearError,
@@ -253,23 +250,6 @@ export function ResidentForm({
         />
       </FormSection>
 
-      <FormSection
-        icon="home-city-outline"
-        title="Perumahan"
-        hint="Semua warga terdaftar di satu perumahan yang sama.">
-        <View style={styles.lockedRow}>
-          <View style={styles.lockedIcon}>
-            <Icon name="home-city-outline" size={18} color={colors.tertiary} />
-          </View>
-          <View style={styles.lockedBody}>
-            <Text style={typography.titleMd} numberOfLines={1}>
-              {perumahanName ?? 'Perumahan Anda'}
-            </Text>
-            <Text style={styles.lockedHint}>Perumahan utama aplikasi. Tidak dapat diubah.</Text>
-          </View>
-        </View>
-      </FormSection>
-
       <View style={styles.actions}>
         {onCancel ? (
           <Button
@@ -342,33 +322,6 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceVariant,
     marginTop: 1,
     lineHeight: 17,
-  },
-  lockedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surfaceContainerLow,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    padding: 12,
-    minHeight: 56,
-  },
-  lockedIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lockedBody: { flex: 1, minWidth: 0 },
-  lockedHint: {
-    ...typography.labelSm,
-    color: colors.onSurfaceVariant,
-    marginTop: 1,
   },
   actions: {
     flexDirection: 'row',

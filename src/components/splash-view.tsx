@@ -53,7 +53,7 @@ export function SplashView({ message = 'Menyiapkan jaringan siaga...' }: { messa
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.topTag}>
-        <Text style={styles.topTagText}>PERUMAHAN GRIYA ASRI</Text>
+        <Text style={styles.topTagText}>MUTIARA GADING RIVIERA</Text>
       </View>
 
       <View style={styles.center}>

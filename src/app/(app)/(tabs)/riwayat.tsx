@@ -451,7 +451,7 @@ export default function HistoryScreen() {
         }
       />
 
-      <ScreenFooter text={locationText} right="GPS AKTIF" />
+      <ScreenFooter text={locationText} />
     </Screen>
   );
 }

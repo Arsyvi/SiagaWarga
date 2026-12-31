@@ -198,7 +198,7 @@ export default function HomeScreen() {
             dot: colors.warning,
             label: `${otherActives.length} panggilan warga aktif`,
           }
-        : { tone: 'success' as const, dot: colors.success, label: 'Warga & Pak RT Siaga' };
+        : { tone: 'success' as const, dot: colors.success, label: 'Warga & Ketua RT Siaga' };
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -485,7 +485,7 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <ScreenFooter text={locationText} right="GPS AKTIF" />
+      <ScreenFooter text={locationText} />
     </Screen>
   );
 }

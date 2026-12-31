@@ -289,6 +289,12 @@ export const api = {
       body: payload,
     }),
 
+  deleteResident: (token: string, userId: number) =>
+    request<{ message: string }>(`/admin/residents/${userId}`, {
+      method: 'DELETE',
+      token,
+    }),
+
   suspendResident: (token: string, userId: number, payload: { reason: string; days: number }) =>
     request<{ message: string; user: User }>(`/admin/residents/${userId}/suspend`, {
       method: 'POST',

@@ -34,7 +34,7 @@ type RoleFilter = 'all' | 'admin' | 'user';
 
 const ROLE_FILTERS: { value: RoleFilter; label: string }[] = [
   { value: 'all', label: 'Semua' },
-  { value: 'admin', label: 'Pak RT' },
+  { value: 'admin', label: 'Ketua RT' },
   { value: 'user', label: 'Warga' },
 ];
 
@@ -102,7 +102,7 @@ function PeranContent() {
     }, [load]),
   );
 
-  const pakRtCount = residents.filter((item) => item.role === 'admin').length;
+  const ketuaRtCount = residents.filter((item) => item.role === 'admin').length;
 
   const keyword = search.trim().toLowerCase();
   const filtered = residents.filter((item) => {
@@ -177,7 +177,7 @@ function PeranContent() {
             {item.alamat ?? 'Alamat belum diisi'}
           </Text>
           <Button
-            title={isAdmin ? 'Cabut Pak RT' : 'Jadikan Pak RT'}
+            title={isAdmin ? 'Cabut Ketua RT' : 'Jadikan Ketua RT'}
             variant={isAdmin ? 'warning' : 'primary'}
             size="sm"
             onPress={() => openConfirm(item)}
@@ -192,10 +192,10 @@ function PeranContent() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
         title="Panel Owner"
-        subtitle="Atur Peran Pak RT"
+        subtitle="Atur Peran Ketua RT"
         right={
           <View style={styles.countPill}>
-            <Text style={styles.countPillText}>{pakRtCount} Pak RT</Text>
+            <Text style={styles.countPillText}>{ketuaRtCount} Ketua RT</Text>
           </View>
         }
       />
@@ -224,12 +224,12 @@ function PeranContent() {
             pressed ? { backgroundColor: colors.surfaceContainerLow } : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Buka Panel Pak RT">
+          accessibilityLabel="Buka Panel Ketua RT">
           <View style={[styles.quickIcon, { backgroundColor: colors.surfaceContainerHigh }]}>
             <Icon name="shield-account" size={20} color={colors.tertiary} />
           </View>
           <Text style={styles.quickLabel} numberOfLines={1}>
-            Panel Pak RT
+            Panel Ketua RT
           </Text>
         </Pressable>
       </View>
@@ -329,8 +329,8 @@ function PeranContent() {
         subtitle={
           target
             ? target.nextRole === 'admin'
-              ? `${target.user.name} akan menjadi Pak RT dan dapat mensuspend warga serta menambah dan mengubah data warga.`
-              : `${target.user.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Pak RT.`
+              ? `${target.user.name} akan menjadi Ketua RT dan dapat mengelola data warga serta mensuspend warga.`
+              : `${target.user.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Ketua RT.`
             : undefined
         }>
         {modalError ? <Banner tone="danger" message={modalError} /> : null}

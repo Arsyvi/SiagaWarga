@@ -29,13 +29,13 @@ const DEMO_ACCOUNTS: { role: string; tone: BadgeTone; nik: string; description: 
     role: 'Owner',
     tone: 'warning',
     nik: '3273010101700001',
-    description: 'Budi Santoso • pemilik aplikasi, atur Pak RT',
+    description: 'Budi Santoso • pemilik aplikasi, atur Ketua RT',
   },
   {
-    role: 'Pak RT',
+    role: 'Ketua RT',
     tone: 'info',
     nik: '3273010201750002',
-    description: 'Siti Rahayu • kelola, suspend & tambah warga',
+    description: 'Siti Rahayu • kelola, suspend & hapus data warga',
   },
   {
     role: 'Warga',
@@ -96,8 +96,8 @@ export default function LoginScreen() {
               <View style={styles.headerText}>
                 <Text style={typography.displayLgMobile}>Masuk ke SiagaWarga</Text>
                 <Text style={styles.lead}>
-                  Masuk dengan NIK Anda. Data warga sudah tersedia dari Pak RT perumahan, jadi Anda
-                  bisa langsung masuk tanpa mendaftar.
+                  Masuk dengan NIK Anda. Data warga sudah tersedia dari Ketua RT perumahan, jadi
+                  Anda bisa langsung masuk tanpa mendaftar.
                 </Text>
               </View>
             </View>
@@ -170,7 +170,7 @@ export default function LoginScreen() {
             />
 
             <Text style={styles.caption}>
-              Data warga dikelola Pak RT perumahan • Terhubung dengan warga sekitar
+              Data warga dikelola Ketua RT perumahan • Terhubung dengan warga sekitar
             </Text>
 
             <Pressable

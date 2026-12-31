@@ -19,7 +19,7 @@ import {
 import { colors, fonts, radius, typography } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { api, ApiError, type User } from '@/lib/api';
-import { formatDate, formatDateTimeWib, formatPhone, isStaffRole, roleLabel } from '@/lib/format';
+import { formatDate, formatDateTimeWib, formatPhone, isStaffRole } from '@/lib/format';
 
 function mergeUser(updated: User, previous: User): User {
   return { ...previous, ...updated, perumahan: updated.perumahan ?? previous.perumahan };
@@ -221,7 +221,7 @@ export default function AkunScreen() {
     : user.role === 'owner'
       ? { tone: 'warning' as const, dot: colors.warning, label: 'Owner • Akses Penuh' }
       : user.role === 'admin'
-        ? { tone: 'info' as const, dot: '#FFFFFF', label: 'Pak RT' }
+        ? { tone: 'info' as const, dot: '#FFFFFF', label: 'Ketua RT' }
         : { tone: 'success' as const, dot: colors.success, label: 'Warga Terdaftar' };
 
   const perumahanName = user.perumahan?.nama ?? 'Perumahan Anda';
@@ -232,10 +232,7 @@ export default function AkunScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader
-        title="Akun Warga"
-        subtitle={`${perumahanName}${user.perumahan?.kota ? ` • ${user.perumahan.kota}` : ''}`}
-      />
+      <ScreenHeader title="Akun Warga" subtitle={perumahanName} />
 
       <ScrollView
         style={styles.flex}
@@ -304,14 +301,11 @@ export default function AkunScreen() {
 
           <View style={[styles.dataRow, styles.dataRowDivider]}>
             <Text style={styles.dataLabel}>Perumahan</Text>
-            <Text style={typography.bodyMd}>
-              {user.perumahan?.nama ?? '-'}
-              {user.perumahan?.kota ? `, ${user.perumahan.kota}` : ''}
-            </Text>
+            <Text style={typography.bodyMd}>{user.perumahan?.nama ?? '-'}</Text>
           </View>
 
           <Text style={styles.dataNote}>
-            Nama, NIK, dan perumahan hanya dapat diubah oleh Pak RT atau Owner.
+            Nama, NIK, dan perumahan hanya dapat diubah oleh Ketua RT.
           </Text>
         </View>
 
@@ -363,12 +357,12 @@ export default function AkunScreen() {
                 pressed ? { backgroundColor: colors.surfaceContainerLow } : null,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Buka Panel Pak RT">
+              accessibilityLabel="Buka Panel Ketua RT">
               <View style={[styles.modeIcon, { backgroundColor: colors.surfaceContainerHigh }]}>
                 <Icon name="shield-account" size={20} color={colors.tertiary} />
               </View>
               <Text style={styles.modeLabel} numberOfLines={1}>
-                Panel Pak RT
+                Panel Ketua RT
               </Text>
             </Pressable>
 
@@ -403,17 +397,9 @@ export default function AkunScreen() {
           }}
         />
 
-        <Text style={styles.roleNote}>
-          Peran Anda: {roleLabel(user.role)} —{' '}
-          {user.role === 'owner'
-            ? 'akses penuh termasuk mengatur Pak RT.'
-            : user.role === 'admin'
-              ? 'kelola data warga & suspend.'
-              : 'gunakan tombol darurat dan bantu tetangga.'}
-        </Text>
       </ScrollView>
 
-      <ScreenFooter text={locationText} right="GPS AKTIF" />
+      <ScreenFooter text={locationText} />
 
       {/* Modal ubah data diri */}
       <AppModal
@@ -446,8 +432,8 @@ export default function AkunScreen() {
             </Text>
           </View>
           <Text style={styles.profileNote}>
-            Nama, NIK, dan perumahan tidak dapat diubah sendiri. Hubungi Pak RT atau Owner jika ada
-            kekeliruan.
+            Nama, NIK, dan perumahan tidak dapat diubah sendiri. Hubungi Ketua RT atau Owner jika
+            ada kekeliruan.
           </Text>
         </View>
 
@@ -832,11 +818,5 @@ const styles = StyleSheet.create({
   modeLabel: {
     ...typography.labelLg,
     flexShrink: 1,
-  },
-  roleNote: {
-    ...typography.bodyMd,
-    color: colors.onSurfaceVariant,
-    textAlign: 'center',
-    paddingHorizontal: 8,
   },
 });
