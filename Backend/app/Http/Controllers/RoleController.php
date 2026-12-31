@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 class RoleController extends Controller
 {
     /**
-     * Owner memberi atau mencabut hak admin seseorang.
+     * Owner (pemilik aplikasi) mengangkat atau mencabut peran Pak RT (role admin) seseorang.
      */
     public function update(Request $request, User $user): JsonResponse
     {
@@ -18,7 +18,7 @@ class RoleController extends Controller
             'role' => ['required', 'string', 'in:admin,user'],
         ], [
             'role.required' => 'Peran baru wajib dipilih.',
-            'role.in' => 'Peran hanya dapat diubah menjadi admin atau warga.',
+            'role.in' => 'Peran hanya dapat diubah menjadi Pak RT atau Warga.',
         ]);
 
         if ($user->isOwner()) {
@@ -32,7 +32,7 @@ class RoleController extends Controller
         $user->role = $data['role'];
         $user->save();
 
-        $label = $data['role'] === User::ROLE_ADMIN ? 'Admin' : 'Warga';
+        $label = $data['role'] === User::ROLE_ADMIN ? 'Pak RT' : 'Warga';
 
         return response()->json([
             'message' => "Peran {$user->name} berhasil diubah menjadi {$label}.",

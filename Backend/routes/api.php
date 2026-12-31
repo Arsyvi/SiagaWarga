@@ -2,15 +2,12 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmergencyController;
-use App\Http\Controllers\PerumahanController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ResidentController;
 use App\Http\Controllers\RoleController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
-Route::post('/register', [AuthController::class, 'register']);
-Route::get('/perumahan', [PerumahanController::class, 'publicIndex']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
@@ -26,19 +23,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/emergencies/{emergency}/respond', [EmergencyController::class, 'cancelRespond']);
     Route::post('/emergencies/{emergency}/resolve', [EmergencyController::class, 'resolve']);
 
-    // Fitur pengurus (Admin & Owner)
+    // Fitur pengurus (Pak RT & Owner)
     Route::middleware('role:admin,owner')->prefix('admin')->group(function () {
         Route::get('/residents', [ResidentController::class, 'index']);
+        Route::post('/residents', [ResidentController::class, 'store']);
+        Route::put('/residents/{user}', [ResidentController::class, 'update']);
         Route::post('/residents/{user}/suspend', [ResidentController::class, 'suspend']);
         Route::delete('/residents/{user}/suspend', [ResidentController::class, 'unsuspend']);
-
-        Route::get('/perumahan', [PerumahanController::class, 'index']);
-        Route::post('/perumahan', [PerumahanController::class, 'store']);
-        Route::put('/perumahan/{perumahan}', [PerumahanController::class, 'update']);
-        Route::delete('/perumahan/{perumahan}', [PerumahanController::class, 'destroy']);
     });
 
-    // Fitur khusus Owner
+    // Fitur khusus Owner (pemilik aplikasi)
     Route::middleware('role:owner')->prefix('owner')->group(function () {
         Route::put('/users/{user}/role', [RoleController::class, 'update']);
     });

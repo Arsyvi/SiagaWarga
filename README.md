@@ -1,29 +1,34 @@
 # SiagaWarga
 
-Aplikasi tombol darurat (panic button) untuk warga perumahan. Saat ada warga yang mengalami darurat, ia menekan satu tombol besar di aplikasi, lalu warga lain di perumahan yang sama langsung menerima **panggilan darurat** layar penuh dan dapat menyatakan "SAYA DATANG" untuk membantu.
+Aplikasi tombol darurat (panic button) untuk **satu perumahan**. Saat ada warga yang mengalami darurat, ia menekan tombol besar di aplikasi, lalu warga lain di perumahan tersebut langsung menerima **panggilan darurat** layar penuh dan dapat menyatakan "SAYA DATANG" untuk membantu.
 
-Aplikasi dirancang ringan dan ramah lansia: teks besar, tombol besar (minimal 56–68 px), kontras tinggi, tema terang, bahasa Indonesia, tanpa library animasi/peta berat. Tampilan mengikuti desain Stitch bernuansa merah-krem. Data awal (3 perumahan, akun demo, dan riwayat) diisi lewat seeder; pengurus dapat menambah, mengubah, dan menghapus perumahan langsung dari aplikasi.
+Aplikasi dirancang ringan dan ramah lansia: teks besar, tombol besar (minimal 56–68 px), kontras tinggi, tema terang, bahasa Indonesia, tanpa library animasi/peta berat. Tampilan mengikuti desain Stitch bernuansa merah-krem. Data warga berasal dari database perumahan yang dikelola Pak RT; **tidak ada pendaftaran mandiri** — warga cukup masuk memakai NIK.
 
-## Fitur
+Simulasi peran dalam satu perumahan:
 
 | Peran | Kemampuan |
 | --- | --- |
-| **Warga** | Menekan tombol darurat (pilih jenis: Keamanan, Kebakaran, Darurat Medis, Darurat Lain + pesan yang bisa diubah), memakai pesan darurat kustom, menerima panggilan darurat dari warga lain, menyatakan "SAYA DATANG" / membatalkan bantuan, melihat riwayat panggilan sendiri dan warga lain, mengubah profil, pesan darurat, dan kata sandi. |
-| **Admin** | Semua fitur Warga + menu **Kelola**: melihat daftar warga di perumahannya sendiri beserta jumlah pemakaian tombol darurat, mensuspend / mencabut suspend warga biasa (1–90 hari dengan alasan), serta menambah, mengubah, dan menghapus data perumahan (penghapusan ditolak bila perumahan masih memiliki warga). |
-| **Owner** | Semua fitur Admin + akses seluruh perumahan (filter per perumahan), menjadikan warga sebagai Admin atau mencabut peran Admin, serta mensuspend warga non-owner lintas perumahan. |
+| **Warga** (`user`) | Masuk memakai **NIK** + kata sandi (kata sandi awal = NIK), menekan tombol darurat (ketuk pertama membuka pelindung kaca yang menutup otomatis dalam 5 detik; ketuk kedua langsung mengirim panggilan darurat), memakai pesan darurat kustom, menerima panggilan darurat dari warga lain, menyatakan "SAYA DATANG" / membatalkan bantuan, melihat riwayat panggilan yang dikelompokkan per hari, serta mengubah nomor HP, email, alamat rumah, pesan darurat, dan kata sandi. |
+| **Pak RT** (role internal `admin`) | Semua fitur Warga + menu **Panel Pak RT**: melihat daftar seluruh warga perumahan beserta jumlah pemakaian tombol darurat, mensuspend / mencabut suspend warga biasa (1–90 hari dengan alasan), menambah data warga baru lewat tab **Tambah Data Warga**, serta mengubah data warga dari halaman detail warga. |
+| **Owner** (pemilik aplikasi) | Semua fitur Pak RT + **Panel Owner** untuk menjadikan warga sebagai Pak RT atau mencabut peran Pak RT, serta mengelola (edit/suspend) data warga dan Pak RT. |
 
 Aturan penting:
 
+- **Aplikasi hanya untuk satu perumahan.** Semua akun dan panggilan darurat berada di perumahan yang sama; tidak ada daftar, filter, pemilihan, atau CRUD perumahan di aplikasi maupun API.
+- **Data warga** hanya dapat ditambah/diubah oleh Pak RT atau Owner. Field data warga: nama warga, NIK (16 digit, unik), nomor telepon, email, dan alamat. Kata sandi awal warga baru sama dengan NIK.
+- **Tidak ada pendaftaran mandiri.** Halaman masuk hanya meminta NIK dan kata sandi. Warga dapat mengganti kata sandi di menu Akun.
+- Di halaman Akun, warga hanya dapat mengubah **nomor telepon, email, dan alamat rumah**. Nama, NIK, dan perumahan ditampilkan tetapi tidak dapat diubah sendiri.
 - Akun yang **disuspend** tetap bisa masuk dan melihat riwayat, tetapi tombol darurat dikunci dan permintaan panggilan darurat ditolak server (`403 SUSPENDED`).
-- Admin hanya dapat mensuspend **warga biasa (role `user`)** di perumahan yang sama dengan dirinya. Owner dapat mensuspend warga/admin di perumahan mana pun, kecuali sesama Owner. Akun sendiri tidak dapat disuspend atau diubah perannya.
-- Setiap warga hanya bisa memiliki **satu panggilan darurat aktif** dalam satu waktu; panggilan aktif bisa diakhiri oleh korban sendiri ("SAYA AMAN") atau oleh Admin/Owner di perumahan yang sama ("TANDAI SELESAI").
+- Pak RT hanya dapat mengubah dan mensuspend **warga biasa (role `user`)**. Owner dapat mengelola seluruh akun non-owner (warga dan Pak RT), kecuali akun sendiri. Akun sendiri tidak dapat diubah datanya, disuspend, atau diubah perannya dari menu pengurus.
+- Setiap warga hanya bisa memiliki **satu panggilan darurat aktif** dalam satu waktu; panggilan aktif bisa diakhiri oleh korban sendiri ("SAYA AMAN") atau oleh Pak RT/Owner ("TANDAI SELESAI").
 
 ## Cara Kerja Panggilan Darurat
 
-1. Korban membuka pelindung kaca tombol darurat di Beranda (ketuk pertama), lalu menekan **TOMBOL DARURAT** (ketuk kedua), memilih jenis darurat, memeriksa/mengubah pesan, lalu menekan **KIRIM PANGGILAN DARURAT**.
-2. Selama aplikasi terbuka di latar depan, aplikasi warga lain memeriksa `GET /api/emergencies/active` setiap **5 detik**. Panggilan baru dari warga lain di perumahan yang sama memunculkan layar penuh **PANGGILAN DARURAT** berisi nama, alamat, pesan, dan getaran (di perangkat native) + dering visual.
-3. Warga yang menolong menekan **SAYA DATANG**; korban melihat daftar penolong di halaman detail (diperbarui tiap **4 detik**) dan bisa menelpon korban lewat tombol **TELEPON KORBAN**.
-4. Setelah keadaan aman, korban menekan **Tandai Aman Terkendali** lalu **Ya, Saya Aman** (atau pengurus menekan **Tandai Selesai**). Panggilan hilang dari daftar aktif dan warga berhenti menuju lokasi.
+1. Korban menekan pelindung kaca tombol darurat di Beranda (**ketuk pertama**). Pelindung terbuka dan menampilkan hitung mundur **5 detik**; bila tidak ada tekanan lagi, pelindung menutup sendiri.
+2. Dalam 5 detik tersebut, korban menekan **TOMBOL DARURAT** (**ketuk kedua**). Panggilan darurat langsung dikirim tanpa menu konfirmasi, jenis darurat, atau menu kategori. Pesan yang dikirim adalah pesan kustom yang sedang tampil di Beranda (atau pesan darurat bawaan bila kosong).
+3. Selama aplikasi terbuka di latar depan, aplikasi warga lain memeriksa `GET /api/emergencies/active` setiap **5 detik**. Panggilan baru dari warga lain di perumahan memunculkan layar penuh **PANGGILAN DARURAT** berisi nama, alamat, pesan, dan getaran (di perangkat native) + dering visual.
+4. Warga yang menolong menekan **SAYA DATANG**; korban melihat daftar penolong di halaman detail (diperbarui tiap **4 detik**) dan bisa menelpon korban lewat tombol **TELEPON KORBAN**.
+5. Setelah keadaan aman, korban menekan **Tandai Aman Terkendali** lalu **Ya, Saya Aman** (atau Pak RT/Owner menekan **Tandai Selesai**). Panggilan hilang dari daftar aktif dan warga berhenti menuju lokasi.
 
 > **Catatan keterbatasan:** notifikasi saat ini sepenuhnya berbasis polling di dalam aplikasi (tanpa WebSocket, FCM, atau APNs). Panggilan hanya berbunyi saat aplikasi SiagaWarga sedang terbuka/berjalan di latar depan. Untuk notifikasi saat aplikasi tertutup, diperlukan integrasi push notification (mis. Expo Notifications + FCM/APNs).
 
@@ -38,23 +43,21 @@ SiagaWarga/
 ├─ src/
 │  ├─ app/
 │  │  ├─ _layout.tsx              # Root layout + proteksi login
-│  │  ├─ (auth)/login.tsx         # Masuk + tombol akun demo
-│  │  ├─ (auth)/register.tsx      # Daftar akun baru
+│  │  ├─ (auth)/login.tsx         # Masuk dengan NIK + tombol akun demo
 │  │  └─ (app)/
-│  │     ├─ (tabs)/index.tsx      # Beranda + tombol darurat + modal konfirmasi
-│  │     ├─ (tabs)/riwayat.tsx    # Riwayat panggilan (Semua/Saya/Warga Lain)
-│  │     ├─ (tabs)/kelola.tsx     # Daftar warga & menu pengurus (Admin/Owner)
-│  │     ├─ (tabs)/akun.tsx       # Profil, pesan darurat, kata sandi, keluar
+│  │     ├─ (tabs)/index.tsx      # Beranda + tombol darurat (pelindung 5 detik)
+│  │     ├─ (tabs)/riwayat.tsx    # Riwayat panggilan per hari (Semua/Saya/Warga Lain)
+│  │     ├─ (tabs)/kelola.tsx     # Panel Pak RT: daftar warga & Tambah Data Warga
+│  │     ├─ (tabs)/akun.tsx       # Data kontak, pesan darurat, kata sandi, keluar
 │  │     ├─ emergency/[id].tsx    # Detail darurat, penolong, SAYA AMAN
-│  │     ├─ perumahan.tsx         # CRUD perumahan (Admin/Owner)
-│  │     ├─ warga/[id].tsx        # Detail warga, suspend, ubah peran
-│  │     └─ peran.tsx             # Atur peran Admin (Owner)
-│  ├─ components/                 # Komponen UI bersama & overlay panggilan masuk
+│  │     ├─ warga/[id].tsx        # Detail warga, edit data, suspend, ubah peran
+│  │     └─ peran.tsx             # Panel Owner: atur peran Pak RT
+│  ├─ components/                 # Komponen UI bersama, resident-form, overlay panggilan
 │  ├─ contexts/                   # Auth context & emergency polling context
 │  ├─ lib/                        # Klien API, format tanggal/telepon, storage
 │  └─ constants/theme.ts          # Warna, tipografi, jarak
 ├─ assets/images/                 # Ikon aplikasi & splash screen SiagaWarga
-op└─ Backend/                       # API Laravel 12
+└─ Backend/                       # API Laravel 12
 ```
 
 ## Prasyarat
@@ -103,7 +106,7 @@ op└─ Backend/                       # API Laravel 12
    php artisan migrate:fresh --seed
    ```
 
-   Perintah `migrate:fresh` akan **menghapus seluruh tabel** lalu membuat ulang dan mengisi data demo. Jalankan ulang perintah ini kapan pun ingin mengembalikan data demo ke kondisi awal.
+   Perintah `migrate:fresh` akan **menghapus seluruh tabel** lalu membuat ulang dan mengisi data demo (termasuk kolom `nik` dan kata sandi awal = NIK). Jalankan ulang perintah ini kapan pun ingin mengembalikan data demo ke kondisi awal.
 
 6. Jalankan server API:
 
@@ -111,7 +114,7 @@ op└─ Backend/                       # API Laravel 12
    php artisan serve --host=0.0.0.0 --port=8000
    ```
 
-   Gunakan `--host=0.0.0.0` agar server bisa diakses dari HP di jaringan Wi-Fi yang sama. Izinkan port 8000 bila muncul prompt Windows Firewall. Cek cepat: `http://localhost:8000/api/perumahan` harus mengembalikan daftar perumahan.
+   Gunakan `--host=0.0.0.0` agar server bisa diakses dari HP di jaringan Wi-Fi yang sama. Izinkan port 8000 bila muncul prompt Windows Firewall. Cek cepat: `http://localhost:8000/api/me` harus mengembalikan JSON `401` (server berjalan).
 
 > `php artisan serve` hanya untuk pengembangan/demo. Untuk produksi gunakan web server seperti Nginx/Apache + PHP-FPM.
 
@@ -147,26 +150,30 @@ op└─ Backend/                       # API Laravel 12
 
 ## Akun Demo
 
-Semua akun demo memakai kata sandi **`password`**. Di halaman masuk juga tersedia tombol "COBA AKUN DEMO" untuk langsung masuk.
+Semua akun demo masuk memakai **NIK**, dengan **kata sandi awal sama dengan NIK**. Di halaman masuk tersedia tombol "Coba akun demo" yang otomatis mengisi NIK dan kata sandi awal.
 
-| Peran | Nama | No. HP | Keterangan |
+| Peran | Nama | NIK (kata sandi awal) | Keterangan |
 | --- | --- | --- | --- |
-| Owner | Budi Santoso | `081200000001` | Akses penuh, atur peran Admin, semua perumahan |
-| Admin | Siti Rahayu | `081200000002` | Admin Perumahan Griya Asri |
-| Warga | Ahmad Fauzi | `081200000003` | Punya pesan darurat kustom, cocok sebagai korban |
-| Warga | Dewi Lestari | `081200000004` | Cocok sebagai warga penolong |
-| Warga | Joko Prasetyo | `081200000005` | Sedang disuspend 3 hari (tombol darurat terkunci) |
+| Owner | Budi Santoso | `3273010101700001` | Pemilik aplikasi, akses penuh & atur peran Pak RT |
+| Pak RT | Siti Rahayu | `3273010201750002` | Pengurus RT Perumahan Griya Asri, kelola/tambah/edit data warga |
+| Warga | Ahmad Fauzi | `3273010301800003` | Punya pesan darurat kustom, cocok sebagai korban |
+| Warga | Dewi Lestari | `3273010401810004` | Cocok sebagai warga penolong |
+| Warga | Joko Prasetyo | `3273010501820005` | Sedang disuspend 3 hari (tombol darurat terkunci) |
 
-Data dummy mencakup 3 perumahan (Perumahan Griya Asri – Bandung, Perumahan Bumi Indah – Tangerang, Perumahan Taman Harmoni – Surakarta), 12 akun warga/admin/owner, dan 16 riwayat panggilan selesai. Akun pengurus perumahan lain: Rina Marlina (`081200000011`, Admin Bumi Indah) dan Agus Setiawan (`081200000021`, Admin Taman Harmoni).
+Data dummy hanya mencakup **satu perumahan** (Perumahan Griya Asri – Bandung), 12 akun (1 Owner, 1 Pak RT, 10 Warga), dan 16 riwayat panggilan selesai. Akun warga lain: Slamet Riyadi (`3273010601830006`), Rina Marlina (`3273010701760011`), Hendra Gunawan (`3273010801840012`), Maya Sari (`3273010901850013`), Agus Setiawan (`3273011001770021`), Rudi Hartono (`3273011101860022`), dan Lilis Suryani (`3273011201870023`).
 
 ### Mencoba Alur Darurat (2 perangkat / 2 jendela)
 
-1. Masuk sebagai **Ahmad** (`081200000003`) di perangkat/jendela pertama.
-2. Masuk sebagai **Dewi** (`081200000004`) di perangkat kedua, atau di jendela penyamaran (incognito) browser yang sama. Pastikan keduanya satu perumahan (Griya Asri).
-3. Di perangkat Ahmad, buka pelindung kaca lalu tekan **TOMBOL DARURAT** → pilih jenis darurat → tekan **KIRIM PANGGILAN DARURAT**.
+1. Masuk sebagai **Ahmad** (NIK `3273010301800003`, kata sandi `3273010301800003`) di perangkat/jendela pertama.
+2. Masuk sebagai **Dewi** (NIK `3273010401810004`, kata sandi `3273010401810004`) di perangkat kedua, atau di jendela penyamaran (incognito) browser yang sama. Semua akun otomatis berada di perumahan yang sama.
+3. Di perangkat Ahmad, ketuk pelindung kaca sekali, lalu dalam 5 detik ketuk **TOMBOL DARURAT** sekali lagi. Panggilan darurat langsung terkirim tanpa dialog konfirmasi. Bila tidak ditekan lagi dalam 5 detik, pelindung menutup sendiri.
 4. Dalam ±5 detik perangkat Dewi menampilkan layar penuh **PANGGILAN DARURAT** (getaran aktif di HP). Tekan **SAYA DATANG**.
 5. Perangkat Ahmad memperlihatkan Dewi di daftar penolong (diperbarui tiap ±4 detik). Tekan **Tandai Aman Terkendali** → **Ya, Saya Aman** untuk mengakhiri.
-6. Untuk menguji pengurus: masuk sebagai **Siti** (Admin) atau **Budi** (Owner), buka **Akun** → **Panel Admin** (Owner juga bisa membuka **Panel Owner** dari Akun): pilih warga → **Suspend** / **Cabut Suspend**, atau buka tab **Data Perumahan** untuk CRUD perumahan. Owner dapat menjadikan/mencabut Admin lewat **Panel Owner**.
+6. Untuk menguji pengurus: masuk sebagai **Siti** (Pak RT, NIK `3273010201750002`) atau **Budi** (Owner, NIK `3273010101700001`), buka **Akun** → **Panel Pak RT**:
+   - Tab **Warga & Suspend**: pilih warga → di halaman detail warga tersedia **Edit Data Warga**, **Suspend**, atau **Cabut Suspend**.
+   - Tab **Tambah Data Warga**: isi nama warga, alamat, NIK, nomor telepon, dan email, lalu simpan. Warga baru otomatis masuk ke satu perumahan dan langsung dapat masuk dengan kata sandi awal = NIK.
+   - Owner (Budi) dapat mengatur/mencabut peran **Pak RT** lewat **Panel Owner**; Pak RT tidak dapat mengubah peran siapa pun.
+   - Di halaman **Akun** → **Ubah Data**, warga hanya dapat mengubah nomor HP, email, dan alamat rumah. NIK dan perumahan ditampilkan tetapi tidak dapat diedit. Warga juga dapat mengganti kata sandi awal di **Pengaturan Siaga**.
 
 > Di browser web, getaran tidak tersedia sehingga panggilan masuk hanya memakai dering visual. Getaran (`Vibration`) bekerja di perangkat Android/iOS.
 
@@ -176,31 +183,32 @@ Semua respons berupa JSON. Rute terautentikasi memakai header `Authorization: Be
 
 | Metode & Path | Akses | Keterangan |
 | --- | --- | --- |
-| `POST /api/login` | Publik | Body `identifier` (HP/email) + `password` → `{ message, token, user }` |
-| `POST /api/register` | Publik | Daftar warga baru (langsung mendapat token) |
-| `GET /api/perumahan` | Publik | Daftar perumahan untuk pendaftaran |
-| `GET /api/me` | Login | Profil pengguna saat ini |
+| `POST /api/login` | Publik | Body `nik` (16 digit) + `password` → `{ message, token, user }` |
+| `GET /api/me` | Login | Profil pengguna saat ini (termasuk `nik`) |
 | `POST /api/logout` | Login | Hapus token aktif |
-| `PUT /api/profile` | Login | Ubah `name`, `alamat`, `panic_message` |
+| `PUT /api/profile` | Login | Ubah `phone`, `email`, `alamat`, dan/atau `panic_message`; nama, NIK, dan perumahan tidak diubah |
 | `PUT /api/profile/password` | Login | Ubah kata sandi (wajib kata sandi saat ini) |
-| `GET /api/emergencies/active` | Login | Panggilan aktif di perumahan pengguna |
+| `GET /api/emergencies/active` | Login | Panggilan aktif di satu perumahan |
 | `GET /api/emergencies?scope=all\|mine\|others&page=1&per_page=15` | Login | Riwayat panggilan (berhalaman) |
-| `POST /api/emergencies` | Login | Kirim panggilan darurat (`category`, `message` opsional) |
+| `POST /api/emergencies` | Login | Kirim panggilan darurat (`category`, `message` opsional; dipakai `category: lainnya` untuk tombol darurat) |
 | `GET /api/emergencies/{id}` | Login | Detail panggilan + daftar penolong |
-| `POST /api/emergencies/{id}/respond` | Login | Menyatakan datang (hanya warga lain di perumahan sama) |
+| `POST /api/emergencies/{id}/respond` | Login | Menyatakan datang (warga lain di perumahan) |
 | `DELETE /api/emergencies/{id}/respond` | Login | Membatalkan bantuan |
-| `POST /api/emergencies/{id}/resolve` | Login | Akhiri panggilan (korban atau Admin/Owner perumahan sama) |
-| `GET /api/admin/residents?perumahan_id=` | Admin/Owner | Daftar warga + statistik panggilan (`perumahan_id` hanya untuk Owner) |
-| `POST /api/admin/residents/{user}/suspend` | Admin/Owner | Body `reason` + `days` (1–90) |
-| `DELETE /api/admin/residents/{user}/suspend` | Admin/Owner | Cabut suspend |
-| `GET/POST/PUT/DELETE /api/admin/perumahan[/{id}]` | Admin/Owner | CRUD perumahan (hapus ditolak `422` bila masih ada warga) |
-| `PUT /api/owner/users/{user}/role` | Owner | Body `role`: `admin` atau `user` |
+| `POST /api/emergencies/{id}/resolve` | Login | Akhiri panggilan (korban, Pak RT, atau Owner) |
+| `GET /api/admin/residents?search=` | Pak RT/Owner | Daftar seluruh warga + statistik panggilan (pencarian mencakup nama/NIK/email/telepon/alamat) |
+| `POST /api/admin/residents` | Pak RT/Owner | Tambah data warga: `name`, `nik`, `phone`, `email`, `alamat`; otomatis masuk satu perumahan; kata sandi awal = NIK |
+| `PUT /api/admin/residents/{user}` | Pak RT/Owner | Edit data warga (`name`, `nik`, `phone`, `email`, `alamat`) |
+| `POST /api/admin/residents/{user}/suspend` | Pak RT/Owner | Body `reason` + `days` (1–90) |
+| `DELETE /api/admin/residents/{user}/suspend` | Pak RT/Owner | Cabut suspend |
+| `PUT /api/owner/users/{user}/role` | Owner | Body `role`: `admin` (Pak RT) atau `user` (Warga) |
+
+> Endpoint CRUD perumahan (`/api/perumahan` dan `/api/admin/perumahan`) sudah dihapus. Aplikasi hanya memakai satu data perumahan yang diisi oleh seeder.
 
 ## Pengujian & Pemeriksaan
 
 ```bash
-# Backend: 9 feature test (alur panic → respond → selesai, suspend,
-# perumahan, peran, statistik, respons 401 JSON)
+# Backend: feature test (login NIK, profil terbatas, tambah/edit data warga,
+# alur panic → respond → selesai, suspend, peran Pak RT, satu perumahan, statistik, 401 JSON)
 cd Backend
 php artisan test
 
@@ -213,7 +221,8 @@ npx expo export --platform web   # uji bundel produksi web
 ## Pemecahan Masalah
 
 - **`SQLSTATE[HY000] [2002] ... refused`** saat migrasi: MySQL belum berjalan. Nyalakan MySQL (mis. melalui Laragon/XAMPP).
+- **Login NIK gagal padahal data benar**: pastikan sudah menjalankan `php artisan migrate:fresh --seed` setelah pembaruan (kolom `nik`, kata sandi awal = NIK, dan satu data perumahan dibuat oleh seeder/migrasi terbaru).
 - **Aplikasi menampilkan "Tidak Dapat Terhubung"**: pastikan Laravel berjalan di port 8000 dengan `--host=0.0.0.0`, HP dan komputer berada di Wi-Fi yang sama, firewall mengizinkan port 8000, dan `EXPO_PUBLIC_API_URL` (bila diisi) mengarah ke IP yang benar.
 - **Perubahan kode tidak muncul**: Metro berjalan dalam mode CI/tanpa watch atau cache lama; jalankan ulang `npx expo start -c`.
 - **Ingin mengulang demo dari awal**: jalankan `cd Backend && php artisan migrate:fresh --seed`, lalu keluarkan/masuk kembali akun di aplikasi bila perlu.
-- **Keamanan produksi**: ganti kata sandi akun demo, atur `APP_DEBUG=false`, gunakan HTTPS, dan batasi CORS sesuai domain aplikasi.
+- **Keamanan produksi**: ganti kata sandi awal (NIK) setiap akun, atur `APP_DEBUG=false`, gunakan HTTPS, dan batasi CORS sesuai domain aplikasi.

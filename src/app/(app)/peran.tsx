@@ -34,7 +34,7 @@ type RoleFilter = 'all' | 'admin' | 'user';
 
 const ROLE_FILTERS: { value: RoleFilter; label: string }[] = [
   { value: 'all', label: 'Semua' },
-  { value: 'admin', label: 'Admin' },
+  { value: 'admin', label: 'Pak RT' },
   { value: 'user', label: 'Warga' },
 ];
 
@@ -102,14 +102,14 @@ function PeranContent() {
     }, [load]),
   );
 
-  const adminCount = residents.filter((item) => item.role === 'admin').length;
+  const pakRtCount = residents.filter((item) => item.role === 'admin').length;
 
   const keyword = search.trim().toLowerCase();
   const filtered = residents.filter((item) => {
     if (roleFilter === 'admin' && item.role !== 'admin') return false;
     if (roleFilter === 'user' && item.role !== 'user') return false;
     if (!keyword) return true;
-    return [item.name, item.phone, item.alamat ?? '', item.perumahan?.nama ?? '']
+    return [item.name, item.nik ?? '', item.email ?? '', item.phone, item.alamat ?? '']
       .join(' ')
       .toLowerCase()
       .includes(keyword);
@@ -174,11 +174,10 @@ function PeranContent() {
 
         <View style={styles.roleBottom}>
           <Text style={styles.locationText} numberOfLines={1}>
-            {item.perumahan?.nama ?? 'Tanpa perumahan'}
-            {item.alamat ? ` • ${item.alamat}` : ''}
+            {item.alamat ?? 'Alamat belum diisi'}
           </Text>
           <Button
-            title={isAdmin ? 'Cabut Admin' : 'Jadikan Admin'}
+            title={isAdmin ? 'Cabut Pak RT' : 'Jadikan Pak RT'}
             variant={isAdmin ? 'warning' : 'primary'}
             size="sm"
             onPress={() => openConfirm(item)}
@@ -193,10 +192,10 @@ function PeranContent() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
         title="Panel Owner"
-        subtitle="Kelola Hak Akses Admin"
+        subtitle="Atur Peran Pak RT"
         right={
           <View style={styles.countPill}>
-            <Text style={styles.countPillText}>{adminCount} Admin</Text>
+            <Text style={styles.countPillText}>{pakRtCount} Pak RT</Text>
           </View>
         }
       />
@@ -225,12 +224,12 @@ function PeranContent() {
             pressed ? { backgroundColor: colors.surfaceContainerLow } : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Buka Panel Admin">
+          accessibilityLabel="Buka Panel Pak RT">
           <View style={[styles.quickIcon, { backgroundColor: colors.surfaceContainerHigh }]}>
             <Icon name="shield-account" size={20} color={colors.tertiary} />
           </View>
           <Text style={styles.quickLabel} numberOfLines={1}>
-            Panel Admin
+            Panel Pak RT
           </Text>
         </Pressable>
       </View>
@@ -239,7 +238,7 @@ function PeranContent() {
         <SearchField
           value={search}
           onChangeText={setSearch}
-          placeholder="Cari nama warga atau alamat..."
+          placeholder="Cari nama, NIK, email, atau alamat..."
         />
         <View style={styles.filters}>
           {ROLE_FILTERS.map((option) => (
@@ -318,7 +317,7 @@ function PeranContent() {
 
       <ScreenFooter
         icon="shield-check"
-        text="Akses Owner • Semua Perumahan"
+        text="Akses Owner • Pemilik Aplikasi"
         right="FULL AKSES"
       />
 
@@ -330,8 +329,8 @@ function PeranContent() {
         subtitle={
           target
             ? target.nextRole === 'admin'
-              ? `${target.user.name} akan menjadi Admin dan dapat mensuspend warga serta mengelola data perumahan.`
-              : `${target.user.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Admin.`
+              ? `${target.user.name} akan menjadi Pak RT dan dapat mensuspend warga serta menambah dan mengubah data warga.`
+              : `${target.user.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Pak RT.`
             : undefined
         }>
         {modalError ? <Banner tone="danger" message={modalError} /> : null}

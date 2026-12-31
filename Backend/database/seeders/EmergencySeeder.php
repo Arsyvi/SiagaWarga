@@ -17,9 +17,9 @@ class EmergencySeeder extends Seeder
 
         $users = User::all()->keyBy('phone');
 
+        // Riwayat panggilan darurat di satu perumahan.
         // [nomor HP korban, kategori, pesan, hari lalu, jam lalu, durasi selesai (menit), nomor HP penolong]
         $rows = [
-            // Perumahan Griya Asri
             ['081200000003', 'keamanan', 'Ada maling masuk ke rumah saya!', 24, 2, 18, ['081200000002', '081200000006', '081200000005']],
             ['081200000003', 'kebakaran', 'Ada asap dan api di dapur rumah Blok B1 No. 12!', 12, 5, 25, ['081200000002', '081200000004', '081200000006']],
             ['081200000003', 'medis', 'Bapak saya sesak napas, butuh bantuan segera!', 4, 3, 15, ['081200000004', '081200000006', '081200000002']],
@@ -31,13 +31,9 @@ class EmergencySeeder extends Seeder
             ['081200000005', 'keamanan', 'Ada suara berisik di luar rumah.', 9, 8, 12, ['081200000006']],
             ['081200000005', 'lainnya', 'Tidak sengaja terpencet.', 2, 4, 6, ['081200000002']],
             ['081200000002', 'medis', 'Suami saya jatuh dari tangga, mohon bantu!', 27, 3, 20, ['081200000001', '081200000003', '081200000004']],
-
-            // Perumahan Bumi Indah
             ['081200000012', 'keamanan', 'Pagar rumah saya dibobol orang tak dikenal!', 10, 4, 15, ['081200000011', '081200000013']],
             ['081200000012', 'kebakaran', 'Kompor gas di dapur menyala tidak terkendali!', 3, 6, 22, ['081200000011', '081200000013']],
             ['081200000013', 'medis', 'Anak saya kejang-kejang, mohon bantuan!', 14, 2, 18, ['081200000011', '081200000012']],
-
-            // Perumahan Taman Harmoni
             ['081200000022', 'kebakaran', 'Ada kebakaran di gudang belakang rumah!', 5, 5, 25, ['081200000021', '081200000023']],
             ['081200000023', 'keamanan', 'Ada orang mencoba membuka jendela rumah saya.', 16, 3, 12, ['081200000021', '081200000022']],
         ];

@@ -47,11 +47,11 @@ export const DEFAULT_PANIC_MESSAGES: Record<EmergencyCategory, string> = {
 export const ROLE_META: Record<Role, { label: string; description: string }> = {
   owner: {
     label: 'Owner',
-    description: 'Pemilik aplikasi. Dapat mengatur peran Admin dan memakai semua fitur.',
+    description: 'Pemilik aplikasi. Dapat mengatur peran Pak RT dan memakai semua fitur.',
   },
   admin: {
-    label: 'Admin',
-    description: 'Pengurus perumahan. Dapat mensuspend warga dan mengelola data perumahan.',
+    label: 'Pak RT',
+    description: 'Pengurus RT perumahan. Dapat mensuspend warga serta menambah dan mengubah data warga.',
   },
   user: {
     label: 'Warga',
@@ -115,6 +115,38 @@ export function formatDateTime(value: string | null | undefined): string {
   const date = toDate(value);
   if (!date) return '-';
   return `${date.getDate()} ${BULAN[date.getMonth()]} ${date.getFullYear()}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function wibDayIndex(date: Date): number {
+  return Math.floor((date.getTime() + 7 * 60 * 60 * 1000) / (24 * 60 * 60 * 1000));
+}
+
+/** Kunci tanggal WIB (YYYY-MM-DD) untuk mengelompokkan riwayat per hari. */
+export function wibDayKey(value: string | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return 'unknown';
+  const wib = wibParts(date);
+  return `${wib.year}-${pad(wib.month + 1)}-${pad(wib.day)}`;
+}
+
+/**
+ * Judul kelompok tanggal riwayat:
+ * "Hari Ini", "Kemarin", "29 Desember" (atau dengan tahun bila beda tahun).
+ */
+export function formatDayHeading(
+  value: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  const date = toDate(value);
+  if (!date) return '-';
+  const dayIndex = wibDayIndex(date);
+  const todayIndex = wibDayIndex(now);
+  if (dayIndex === todayIndex) return 'Hari Ini';
+  if (dayIndex === todayIndex - 1) return 'Kemarin';
+  const wib = wibParts(date);
+  const nowWib = wibParts(now);
+  const base = `${wib.day} ${BULAN_PANJANG[wib.month]}`;
+  return wib.year === nowWib.year ? base : `${base} ${wib.year}`;
 }
 
 /** Contoh: "29 Des 2026" */

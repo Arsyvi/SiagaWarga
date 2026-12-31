@@ -4,21 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
 use App\Models\Emergency;
+use App\Models\Perumahan;
 use App\Models\User;
 use App\Models\UserReport;
+use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ResidentController extends Controller
 {
     /**
-     * Daftar warga + jumlah pemakaian panic button.
-     * Admin hanya melihat perumahannya sendiri, owner dapat melihat semua.
+     * Daftar seluruh warga + jumlah pemakaian panic button.
+     * Aplikasi hanya untuk satu perumahan, sehingga seluruh data warga ditampilkan.
      */
     public function index(Request $request)
     {
-        $auth = $request->user();
-
         $query = User::query()
             ->with('perumahan')
             ->withCount([
@@ -27,21 +29,12 @@ class ResidentController extends Controller
             ])
             ->withMax('emergencies', 'triggered_at');
 
-        if ($auth->isOwner()) {
-            if ($request->filled('perumahan_id')) {
-                $query->where('perumahan_id', (int) $request->query('perumahan_id'));
-            }
-            if ($request->filled('role')) {
-                $query->where('role', (string) $request->query('role'));
-            }
-        } else {
-            $query->where('perumahan_id', $auth->perumahan_id ?? 0);
-        }
-
         if ($request->filled('search')) {
             $search = '%'.trim((string) $request->query('search')).'%';
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', $search)
+                    ->orWhere('nik', 'like', $search)
+                    ->orWhere('email', 'like', $search)
                     ->orWhere('phone', 'like', $search)
                     ->orWhere('alamat', 'like', $search);
             });
@@ -53,6 +46,64 @@ class ResidentController extends Controller
             ->get();
 
         return UserResource::collection($users);
+    }
+
+    /**
+     * Tambah data warga baru. Kata sandi awal warga = NIK.
+     * Semua warga otomatis masuk ke satu perumahan aplikasi.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $this->normalizeResidentInput($request);
+
+        $data = $request->validate(
+            $this->residentRules(),
+            $this->residentMessages(),
+        );
+
+        $perumahanId = Perumahan::query()->oldest('id')->value('id');
+        if (! $perumahanId) {
+            throw ValidationException::withMessages([
+                'perumahan_id' => 'Data perumahan belum tersedia. Jalankan seeder terlebih dahulu.',
+            ]);
+        }
+
+        $payload = $this->prepareResidentPayload($data);
+
+        $user = User::create(array_merge($payload, [
+            'perumahan_id' => (int) $perumahanId,
+            'role' => User::ROLE_USER,
+            'password' => $payload['nik'],
+        ]));
+
+        return response()->json([
+            'message' => "{$user->name} berhasil ditambahkan. Kata sandi awal sama dengan NIK.",
+            'user' => new UserResource($user->fresh()->loadResidentStats()),
+        ], 201);
+    }
+
+    /**
+     * Edit data warga (nama, NIK, telepon, email, alamat).
+     */
+    public function update(Request $request, User $user): JsonResponse
+    {
+        $auth = $request->user();
+        $this->authorizeTarget($auth, $user, 'update');
+
+        $this->normalizeResidentInput($request);
+
+        $data = $request->validate(
+            $this->residentRules($user),
+            $this->residentMessages(),
+        );
+
+        $user->fill($this->prepareResidentPayload($data));
+        $user->save();
+
+        return response()->json([
+            'message' => "Data {$user->name} berhasil diperbarui.",
+            'user' => new UserResource($user->fresh()->loadResidentStats()),
+        ]);
     }
 
     /**
@@ -118,14 +169,91 @@ class ResidentController extends Controller
     }
 
     /**
-     * Aturan siapa boleh mensuspend siapa:
-     * - Owner: semua warga non-owner di perumahan mana pun.
-     * - Admin: hanya warga biasa (role user) di perumahannya sendiri.
+     * @return array<string, mixed>
      */
-    private function authorizeTarget(User $actor, User $target): void
+    private function residentRules(?User $ignore = null): array
+    {
+        $uniqueNik = Rule::unique('users', 'nik');
+        $uniquePhone = Rule::unique('users', 'phone');
+        $uniqueEmail = Rule::unique('users', 'email');
+
+        if ($ignore) {
+            $uniqueNik->ignore($ignore->id);
+            $uniquePhone->ignore($ignore->id);
+            $uniqueEmail->ignore($ignore->id);
+        }
+
+        return [
+            'name' => ['required', 'string', 'max:100'],
+            'nik' => ['required', 'string', 'digits:16', $uniqueNik],
+            'phone' => ['required', 'string', 'max:25', 'regex:/^0[0-9]{8,14}$/', $uniquePhone],
+            'email' => ['required', 'string', 'email', 'max:100', $uniqueEmail],
+            'alamat' => ['required', 'string', 'max:120'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function residentMessages(): array
+    {
+        return [
+            'name.required' => 'Nama warga wajib diisi.',
+            'name.max' => 'Nama warga maksimal 100 karakter.',
+            'nik.required' => 'NIK wajib diisi.',
+            'nik.digits' => 'NIK harus 16 digit angka.',
+            'nik.unique' => 'NIK sudah terdaftar untuk warga lain.',
+            'phone.required' => 'Nomor telepon wajib diisi.',
+            'phone.regex' => 'Nomor telepon tidak valid. Gunakan format 08xxxxxxxxxx.',
+            'phone.unique' => 'Nomor telepon sudah terdaftar untuk warga lain.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email sudah terdaftar untuk warga lain.',
+            'alamat.required' => 'Alamat rumah wajib diisi.',
+            'alamat.max' => 'Alamat rumah maksimal 120 karakter.',
+        ];
+    }
+
+    /**
+     * Rapikan input sebelum validasi agar pengecekan unik konsisten dengan data tersimpan.
+     */
+    private function normalizeResidentInput(Request $request): void
+    {
+        if ($request->filled('nik')) {
+            $request->merge(['nik' => trim((string) $request->input('nik'))]);
+        }
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => Phone::normalize((string) $request->input('phone'))]);
+        }
+        if ($request->filled('email')) {
+            $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{name: string, nik: string, phone: string, email: string, alamat: string}
+     */
+    private function prepareResidentPayload(array $data): array
+    {
+        return [
+            'name' => trim((string) $data['name']),
+            'nik' => trim((string) $data['nik']),
+            'phone' => (string) $data['phone'],
+            'email' => strtolower(trim((string) $data['email'])),
+            'alamat' => trim((string) $data['alamat']),
+        ];
+    }
+
+    /**
+     * Aturan siapa boleh mengelola siapa (semua berada di satu perumahan):
+     * - Owner: semua warga non-owner.
+     * - Pak RT (role admin): hanya warga biasa (role user).
+     */
+    private function authorizeTarget(User $actor, User $target, string $action = 'suspend'): void
     {
         if ($target->isOwner()) {
-            abort(403, 'Owner tidak dapat disuspend.');
+            abort(403, $action === 'update' ? 'Data Owner tidak dapat diubah.' : 'Owner tidak dapat disuspend.');
         }
 
         if ($target->id === $actor->id) {
@@ -136,12 +264,10 @@ class ResidentController extends Controller
             return;
         }
 
-        if ((int) $target->perumahan_id !== (int) $actor->perumahan_id) {
-            abort(403, 'Warga ini berada di perumahan lain.');
-        }
-
         if ($target->role !== User::ROLE_USER) {
-            abort(403, 'Admin hanya dapat mensuspend warga biasa di perumahannya.');
+            abort(403, $action === 'update'
+                ? 'Pak RT hanya dapat mengubah data warga biasa.'
+                : 'Pak RT hanya dapat mensuspend warga biasa.');
         }
     }
 }

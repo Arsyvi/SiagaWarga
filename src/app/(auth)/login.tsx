@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -25,26 +24,44 @@ import { colors, radius, shadow, typography } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api';
 
-const DEMO_PASSWORD = 'password';
-
-const DEMO_ACCOUNTS: { role: string; tone: BadgeTone; phone: string; description: string }[] = [
-  { role: 'Owner', tone: 'warning', phone: '081200000001', description: 'Budi Santoso • atur peran Admin' },
-  { role: 'Admin', tone: 'info', phone: '081200000002', description: 'Siti Rahayu • suspend & data perumahan' },
-  { role: 'Warga', tone: 'neutral', phone: '081200000003', description: 'Ahmad Fauzi • tombol darurat' },
+const DEMO_ACCOUNTS: { role: string; tone: BadgeTone; nik: string; description: string }[] = [
+  {
+    role: 'Owner',
+    tone: 'warning',
+    nik: '3273010101700001',
+    description: 'Budi Santoso • pemilik aplikasi, atur Pak RT',
+  },
+  {
+    role: 'Pak RT',
+    tone: 'info',
+    nik: '3273010201750002',
+    description: 'Siti Rahayu • kelola, suspend & tambah warga',
+  },
+  {
+    role: 'Warga',
+    tone: 'neutral',
+    nik: '3273010301800003',
+    description: 'Ahmad Fauzi • tombol darurat',
+  },
 ];
 
 export default function LoginScreen() {
   const { login, isSubmitting } = useAuth();
-  const [identifier, setIdentifier] = useState('');
+  const [nik, setNik] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDemo, setShowDemo] = useState(false);
 
-  const handleLogin = async (id: string = identifier, pass: string = password) => {
+  const handleLogin = async (inputNik: string = nik, pass: string = password) => {
     setError(null);
-    if (!id.trim()) {
-      setError('Nomor HP atau email wajib diisi.');
+    const trimmedNik = inputNik.trim();
+    if (!trimmedNik) {
+      setError('NIK wajib diisi.');
+      return;
+    }
+    if (!/^\d{16}$/.test(trimmedNik)) {
+      setError('NIK harus 16 digit angka.');
       return;
     }
     if (!pass) {
@@ -52,16 +69,16 @@ export default function LoginScreen() {
       return;
     }
     try {
-      await login(id, pass);
+      await login(trimmedNik, pass);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk. Silakan coba lagi.');
     }
   };
 
-  const loginDemo = (phone: string) => {
-    setIdentifier(phone);
-    setPassword(DEMO_PASSWORD);
-    void handleLogin(phone, DEMO_PASSWORD);
+  const loginDemo = (demoNik: string) => {
+    setNik(demoNik);
+    setPassword(demoNik);
+    void handleLogin(demoNik, demoNik);
   };
 
   return (
@@ -79,8 +96,8 @@ export default function LoginScreen() {
               <View style={styles.headerText}>
                 <Text style={typography.displayLgMobile}>Masuk ke SiagaWarga</Text>
                 <Text style={styles.lead}>
-                  Masuk pakai Nomor HP atau email agar warga dan Pak RT langsung tahu siapa yang
-                  butuh bantuan.
+                  Masuk dengan NIK Anda. Data warga sudah tersedia dari Pak RT perumahan, jadi Anda
+                  bisa langsung masuk tanpa mendaftar.
                 </Text>
               </View>
             </View>
@@ -89,28 +106,38 @@ export default function LoginScreen() {
               {error ? <Banner tone="danger" message={error} /> : null}
 
               <TextField
-                label="Nomor HP atau Email"
+                label="NIK"
                 icon="card-account-details-outline"
-                value={identifier}
-                onChangeText={setIdentifier}
-                placeholder="Contoh: 0812xxxxxxxx"
+                value={nik}
+                onChangeText={(text) => {
+                  setNik(text.replace(/\D/g, '').slice(0, 16));
+                  if (error) setError(null);
+                }}
+                placeholder="Masukkan 16 digit NIK"
+                keyboardType="number-pad"
+                maxLength={16}
                 autoCapitalize="none"
                 autoCorrect={false}
                 textContentType="username"
                 returnKeyType="next"
+                testID="login-nik"
               />
 
               <TextField
-                label="Password"
+                label="Kata Sandi"
                 icon="lock-outline"
                 value={password}
-                onChangeText={setPassword}
-                placeholder="Masukkan password"
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (error) setError(null);
+                }}
+                placeholder="Masukkan kata sandi"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 autoCorrect={false}
                 textContentType="password"
                 returnKeyType="done"
+                testID="login-password"
                 onSubmitEditing={() => {
                   void handleLogin();
                 }}
@@ -124,7 +151,9 @@ export default function LoginScreen() {
 
               <View style={styles.trustRow}>
                 <Icon name="shield-check" size={18} color={colors.success} />
-                <Text style={styles.trustText}>Sekali masuk tetap aktif di perangkat ini</Text>
+                <Text style={styles.trustText}>
+                  Kata sandi awal sama dengan NIK. Ganti di menu Akun setelah masuk.
+                </Text>
               </View>
             </View>
           </View>
@@ -140,17 +169,8 @@ export default function LoginScreen() {
               }}
             />
 
-            <Pressable
-              onPress={() => router.push('/register')}
-              style={styles.linkButton}
-              accessibilityRole="button"
-              accessibilityLabel="Daftar akun baru">
-              <Text style={styles.linkMuted}>Belum punya akun? </Text>
-              <Text style={styles.link}>Daftar di sini</Text>
-            </Pressable>
-
             <Text style={styles.caption}>
-              Terhubung dengan warga &amp; Linmas perumahan Anda
+              Data warga dikelola Pak RT perumahan • Terhubung dengan warga sekitar
             </Text>
 
             <Pressable
@@ -173,13 +193,14 @@ export default function LoginScreen() {
             {showDemo ? (
               <View style={styles.demoList}>
                 <Text style={styles.demoHint}>
-                  Ketuk salah satu akun untuk langsung masuk. Semua akun demo memakai password:{' '}
-                  <Text style={styles.demoHintStrong}>password</Text>.
+                  Ketuk salah satu akun untuk langsung masuk. Kata sandi awal setiap akun demo
+                  sama dengan NIK:{' '}
+                  <Text style={styles.demoHintStrong}>NIK = kata sandi</Text>.
                 </Text>
                 {DEMO_ACCOUNTS.map((account) => (
                   <Pressable
-                    key={account.phone}
-                    onPress={() => loginDemo(account.phone)}
+                    key={account.nik}
+                    onPress={() => loginDemo(account.nik)}
                     disabled={isSubmitting}
                     style={({ pressed }) => [
                       styles.demoButton,
@@ -189,7 +210,7 @@ export default function LoginScreen() {
                     accessibilityLabel={`Masuk sebagai ${account.role}`}>
                     <Badge label={account.role} tone={account.tone} />
                     <View style={styles.flex}>
-                      <Text style={typography.monoMd}>{account.phone}</Text>
+                      <Text style={typography.monoMd}>{account.nik}</Text>
                       <Text style={styles.demoDescription}>{account.description}</Text>
                     </View>
                     <Icon name="chevron-right" size={20} color={colors.primary} />
@@ -236,7 +257,7 @@ const styles = StyleSheet.create({
   },
   trustRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
   },
   trustText: {
@@ -245,25 +266,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   footer: { gap: 8 },
-  linkButton: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-  },
-  linkMuted: {
-    ...typography.bodyMd,
-    color: colors.onSurfaceVariant,
-  },
-  link: {
-    ...typography.bodyMdMedium,
-    color: colors.primary,
-  },
   caption: {
     ...typography.labelSm,
     color: colors.onSurfaceVariant,
     textAlign: 'center',
+    lineHeight: 18,
   },
   demoToggle: {
     minHeight: 40,

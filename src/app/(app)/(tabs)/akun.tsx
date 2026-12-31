@@ -31,7 +31,8 @@ export default function AkunScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [profileModal, setProfileModal] = useState(false);
-  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [alamat, setAlamat] = useState('');
   const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -66,7 +67,8 @@ export default function AkunScreen() {
 
   const openEditProfile = () => {
     setNotice(null);
-    setName(user.name);
+    setPhone(user.phone ?? '');
+    setEmail(user.email ?? '');
     setAlamat(user.alamat ?? '');
     setProfileError(null);
     setProfileModal(true);
@@ -74,10 +76,19 @@ export default function AkunScreen() {
 
   const saveProfile = async () => {
     if (savingProfile) return;
-    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     const trimmedAlamat = alamat.trim();
-    if (!trimmedName) {
-      setProfileError('Nama lengkap wajib diisi.');
+    if (!trimmedPhone) {
+      setProfileError('Nomor HP wajib diisi.');
+      return;
+    }
+    if (!trimmedEmail) {
+      setProfileError('Email wajib diisi.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setProfileError('Format email tidak valid.');
       return;
     }
     if (!trimmedAlamat) {
@@ -88,16 +99,18 @@ export default function AkunScreen() {
     setProfileError(null);
     try {
       const updated = await api.updateProfile(token, {
-        name: trimmedName,
+        phone: trimmedPhone,
+        email: trimmedEmail,
         alamat: trimmedAlamat,
       });
       applyUser(mergeUser(updated, user));
-      setName(updated.name);
+      setPhone(updated.phone ?? '');
+      setEmail(updated.email ?? '');
       setAlamat(updated.alamat ?? '');
       setProfileModal(false);
-      setNotice('Profil berhasil diperbarui.');
+      setNotice('Data kontak berhasil diperbarui.');
     } catch (err) {
-      setProfileError(err instanceof ApiError ? err.message : 'Gagal menyimpan profil. Coba lagi.');
+      setProfileError(err instanceof ApiError ? err.message : 'Gagal menyimpan data. Coba lagi.');
     } finally {
       setSavingProfile(false);
     }
@@ -129,7 +142,7 @@ export default function AkunScreen() {
       setNotice(
         updated.panic_message
           ? 'Pesan darurat berhasil disimpan.'
-          : 'Pesan khusus dihapus. Pesan bawaan akan dipakai sesuai jenis darurat.',
+          : 'Pesan khusus dihapus. Pesan darurat bawaan akan dipakai saat tombol ditekan.',
       );
     } catch (err) {
       setPanicError(
@@ -208,7 +221,7 @@ export default function AkunScreen() {
     : user.role === 'owner'
       ? { tone: 'warning' as const, dot: colors.warning, label: 'Owner • Akses Penuh' }
       : user.role === 'admin'
-        ? { tone: 'info' as const, dot: '#FFFFFF', label: 'Admin Perumahan' }
+        ? { tone: 'info' as const, dot: '#FFFFFF', label: 'Pak RT' }
         : { tone: 'success' as const, dot: colors.success, label: 'Warga Terdaftar' };
 
   const perumahanName = user.perumahan?.nama ?? 'Perumahan Anda';
@@ -270,16 +283,19 @@ export default function AkunScreen() {
           </View>
 
           <View style={styles.dataRow}>
+            <Text style={styles.dataLabel}>NIK</Text>
+            <Text style={typography.monoMd}>{user.nik ?? '-'}</Text>
+          </View>
+
+          <View style={[styles.dataRow, styles.dataRowDivider]}>
             <Text style={styles.dataLabel}>Nomor HP</Text>
             <Text style={typography.monoMd}>{formatPhone(user.phone)}</Text>
           </View>
 
-          {user.email ? (
-            <View style={[styles.dataRow, styles.dataRowDivider]}>
-              <Text style={styles.dataLabel}>Email</Text>
-              <Text style={typography.bodyMd}>{user.email}</Text>
-            </View>
-          ) : null}
+          <View style={[styles.dataRow, styles.dataRowDivider]}>
+            <Text style={styles.dataLabel}>Email</Text>
+            <Text style={typography.bodyMd}>{user.email ?? '-'}</Text>
+          </View>
 
           <View style={[styles.dataRow, styles.dataRowDivider]}>
             <Text style={styles.dataLabel}>Alamat Rumah</Text>
@@ -293,6 +309,10 @@ export default function AkunScreen() {
               {user.perumahan?.kota ? `, ${user.perumahan.kota}` : ''}
             </Text>
           </View>
+
+          <Text style={styles.dataNote}>
+            Nama, NIK, dan perumahan hanya dapat diubah oleh Pak RT atau Owner.
+          </Text>
         </View>
 
         {/* Pengaturan siaga */}
@@ -310,7 +330,7 @@ export default function AkunScreen() {
             <View style={styles.flex}>
               <Text style={typography.labelLg}>Pesan Darurat Saya</Text>
               <Text style={styles.settingSub} numberOfLines={1}>
-                {customMessage || 'Pesan bawaan sesuai jenis darurat'}
+                {customMessage || 'Pesan darurat bawaan'}
               </Text>
             </View>
             <Icon name="pencil-outline" size={18} color={colors.onSurfaceVariant} />
@@ -343,12 +363,12 @@ export default function AkunScreen() {
                 pressed ? { backgroundColor: colors.surfaceContainerLow } : null,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Buka Panel Admin">
+              accessibilityLabel="Buka Panel Pak RT">
               <View style={[styles.modeIcon, { backgroundColor: colors.surfaceContainerHigh }]}>
                 <Icon name="shield-account" size={20} color={colors.tertiary} />
               </View>
               <Text style={styles.modeLabel} numberOfLines={1}>
-                Panel Admin
+                Panel Pak RT
               </Text>
             </Pressable>
 
@@ -386,9 +406,9 @@ export default function AkunScreen() {
         <Text style={styles.roleNote}>
           Peran Anda: {roleLabel(user.role)} —{' '}
           {user.role === 'owner'
-            ? 'akses penuh termasuk mengatur Admin.'
+            ? 'akses penuh termasuk mengatur Pak RT.'
             : user.role === 'admin'
-              ? 'kelola warga & data perumahan.'
+              ? 'kelola data warga & suspend.'
               : 'gunakan tombol darurat dan bantu tetangga.'}
         </Text>
       </ScrollView>
@@ -402,27 +422,64 @@ export default function AkunScreen() {
           if (!savingProfile) setProfileModal(false);
         }}
         dismissible={!savingProfile}
-        title="Ubah Data Diri"
-        subtitle="Perbarui nama dan alamat rumah Anda.">
+        title="Ubah Data"
+        subtitle="Hanya nomor HP, email, dan alamat rumah yang dapat diubah sendiri.">
         {profileError ? <Banner tone="danger" message={profileError} /> : null}
-        <TextField
-          label="Nama Lengkap"
-          icon="account-outline"
-          value={name}
-          onChangeText={(text) => {
-            setName(text);
-            if (profileError) setProfileError(null);
-          }}
-          placeholder="Contoh: Ahmad Fauzi"
-          autoCapitalize="words"
-          autoCorrect={false}
-        />
+
+        <View style={styles.lockedCard}>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>Nama</Text>
+            <Text style={styles.lockedValue} numberOfLines={1}>
+              {user.name}
+            </Text>
+          </View>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>NIK</Text>
+            <Text style={styles.lockedValueMono} numberOfLines={1}>
+              {user.nik ?? '-'}
+            </Text>
+          </View>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>Perumahan</Text>
+            <Text style={styles.lockedValue} numberOfLines={1}>
+              {user.perumahan?.nama ?? '-'}
+            </Text>
+          </View>
+          <Text style={styles.profileNote}>
+            Nama, NIK, dan perumahan tidak dapat diubah sendiri. Hubungi Pak RT atau Owner jika ada
+            kekeliruan.
+          </Text>
+        </View>
+
         <TextField
           label="Nomor HP"
           icon="cellphone"
-          value={formatPhone(user.phone)}
-          editable={false}
-          helper="Nomor HP dipakai untuk masuk dan tidak dapat diubah sendiri."
+          value={phone}
+          onChangeText={(text) => {
+            setPhone(text);
+            if (profileError) setProfileError(null);
+          }}
+          placeholder="Contoh: 081234567890"
+          keyboardType="phone-pad"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={25}
+          testID="profile-phone"
+        />
+        <TextField
+          label="Email"
+          icon="email-outline"
+          value={email}
+          onChangeText={(text) => {
+            setEmail(text);
+            if (profileError) setProfileError(null);
+          }}
+          placeholder="nama@email.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={100}
+          testID="profile-email"
         />
         <TextField
           label="Alamat Rumah (Blok / Nomor)"
@@ -434,13 +491,8 @@ export default function AkunScreen() {
           }}
           placeholder="Contoh: Blok B1 / No. 12"
           autoCapitalize="words"
-        />
-        <TextField
-          label="Perumahan"
-          icon="home-city-outline"
-          value={user.perumahan?.nama ?? '-'}
-          editable={false}
-          helper="Hubungi pengurus jika Anda perlu pindah perumahan."
+          maxLength={120}
+          testID="profile-alamat"
         />
         <ModalActions>
           <Button
@@ -483,7 +535,7 @@ export default function AkunScreen() {
           placeholder="Contoh: Tolong! Ada orang tidak dikenal di depan rumah saya."
           multiline
           maxLength={300}
-          helper={`${panicMessage.length}/300 karakter. Kosongkan untuk memakai pesan bawaan sesuai jenis darurat.`}
+          helper={`${panicMessage.length}/300 karakter. Kosongkan untuk memakai pesan darurat bawaan.`}
         />
         <ModalActions>
           <Button
@@ -606,7 +658,7 @@ export default function AkunScreen() {
         }}
         dismissible={!loggingOut}
         title="Keluar dari Akun?"
-        subtitle="Anda perlu masuk kembali dengan nomor HP dan kata sandi untuk memakai SiagaWarga.">
+        subtitle="Anda perlu masuk kembali dengan NIK dan kata sandi untuk memakai SiagaWarga.">
         <ModalActions>
           <Button
             title="Batal"
@@ -693,6 +745,52 @@ const styles = StyleSheet.create({
   dataLabel: {
     ...typography.labelSm,
     color: colors.onSurfaceVariant,
+  },
+  dataNote: {
+    ...typography.labelSm,
+    color: colors.onSurfaceVariant,
+    lineHeight: 18,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+  },
+  lockedCard: {
+    backgroundColor: colors.surfaceContainerLow,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    padding: 12,
+    gap: 6,
+  },
+  lockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  lockedLabel: {
+    ...typography.labelSm,
+    color: colors.onSurfaceVariant,
+  },
+  lockedValue: {
+    ...typography.bodyMd,
+    flex: 1,
+    textAlign: 'right',
+    color: colors.onSurface,
+  },
+  lockedValueMono: {
+    ...typography.monoMd,
+    flex: 1,
+    textAlign: 'right',
+    color: colors.onSurface,
+  },
+  profileNote: {
+    ...typography.labelSm,
+    color: colors.onSurfaceVariant,
+    lineHeight: 17,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
   },
   settingRow: {
     minHeight: 56,

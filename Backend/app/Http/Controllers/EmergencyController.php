@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\EmergencyResource;
 use App\Models\Emergency;
 use App\Models\EmergencyResponse;
-use App\Models\User;
+use App\Models\Perumahan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,14 +13,13 @@ use Illuminate\Validation\Rule;
 class EmergencyController extends Controller
 {
     /**
-     * Panggilan darurat yang masih aktif di perumahan pengguna (untuk polling ringan).
+     * Panggilan darurat aktif di satu perumahan (untuk polling ringan).
      */
     public function active(Request $request)
     {
         $user = $request->user();
 
         $emergencies = Emergency::query()
-            ->where('perumahan_id', $user->perumahan_id)
             ->where('status', Emergency::STATUS_ACTIVE)
             ->with(['user', 'perumahan'])
             ->withCount('responses')
@@ -33,7 +32,7 @@ class EmergencyController extends Controller
     }
 
     /**
-     * Riwayat panggilan darurat di perumahan pengguna.
+     * Riwayat panggilan darurat di satu perumahan.
      */
     public function index(Request $request)
     {
@@ -42,7 +41,6 @@ class EmergencyController extends Controller
         $scope = (string) $request->query('scope', 'all');
 
         $query = Emergency::query()
-            ->where('perumahan_id', $user->perumahan_id)
             ->with(['user', 'perumahan', 'resolver'])
             ->withCount('responses')
             ->withExists(['responses as responded_by_me' => fn ($q) => $q->where('user_id', $user->id)]);
@@ -94,9 +92,10 @@ class EmergencyController extends Controller
             ], 403);
         }
 
-        if (! $user->perumahan_id) {
+        $perumahanId = Perumahan::query()->oldest('id')->value('id') ?? $user->perumahan_id;
+        if (! $perumahanId) {
             return response()->json([
-                'message' => 'Akun Anda belum terdaftar di perumahan mana pun.',
+                'message' => 'Data perumahan belum tersedia.',
             ], 422);
         }
 
@@ -121,7 +120,7 @@ class EmergencyController extends Controller
 
         $emergency = Emergency::create([
             'user_id' => $user->id,
-            'perumahan_id' => $user->perumahan_id,
+            'perumahan_id' => (int) $perumahanId,
             'category' => $data['category'],
             'message' => $message,
             'status' => Emergency::STATUS_ACTIVE,
@@ -133,10 +132,8 @@ class EmergencyController extends Controller
         return (new EmergencyResource($emergency))->response()->setStatusCode(201);
     }
 
-    public function show(Request $request, Emergency $emergency): EmergencyResource
+    public function show(Emergency $emergency): EmergencyResource
     {
-        $this->ensureSamePerumahan($request->user(), $emergency);
-
         return new EmergencyResource($this->loadDetail($emergency));
     }
 
@@ -146,7 +143,6 @@ class EmergencyController extends Controller
     public function respond(Request $request, Emergency $emergency)
     {
         $user = $request->user();
-        $this->ensureSamePerumahan($user, $emergency);
 
         if (! $emergency->isActive()) {
             return response()->json(['message' => 'Panggilan darurat ini sudah selesai.'], 422);
@@ -167,7 +163,6 @@ class EmergencyController extends Controller
     public function cancelRespond(Request $request, Emergency $emergency)
     {
         $user = $request->user();
-        $this->ensureSamePerumahan($user, $emergency);
 
         if (! $emergency->isActive()) {
             return response()->json(['message' => 'Panggilan darurat ini sudah selesai.'], 422);
@@ -179,12 +174,11 @@ class EmergencyController extends Controller
     }
 
     /**
-     * Akhiri panggilan darurat (oleh korban sendiri atau pengurus perumahan).
+     * Akhiri panggilan darurat (oleh korban sendiri, Pak RT, atau Owner).
      */
     public function resolve(Request $request, Emergency $emergency)
     {
         $user = $request->user();
-        $this->ensureSamePerumahan($user, $emergency);
 
         if (! $emergency->isActive()) {
             return response()->json(['message' => 'Panggilan darurat ini sudah selesai.'], 422);
@@ -192,7 +186,7 @@ class EmergencyController extends Controller
 
         if ($emergency->user_id !== $user->id && ! $user->isStaff()) {
             return response()->json([
-                'message' => 'Hanya korban atau pengurus perumahan yang dapat mengakhiri panggilan ini.',
+                'message' => 'Hanya korban, Pak RT, atau Owner yang dapat mengakhiri panggilan ini.',
             ], 403);
         }
 
@@ -203,13 +197,6 @@ class EmergencyController extends Controller
         ]);
 
         return new EmergencyResource($this->loadDetail($emergency));
-    }
-
-    private function ensureSamePerumahan(User $user, Emergency $emergency): void
-    {
-        if (! $user->perumahan_id || (int) $user->perumahan_id !== (int) $emergency->perumahan_id) {
-            abort(403, 'Anda tidak dapat mengakses panggilan darurat dari perumahan lain.');
-        }
     }
 
     private function loadDetail(Emergency $emergency): Emergency

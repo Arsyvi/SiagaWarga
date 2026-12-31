@@ -77,6 +77,9 @@ export default function EmergencyDetailScreen() {
         hasDataRef.current = true;
         activeRef.current = data.is_active;
         setLoadError(null);
+        // Pastikan indikator muat selesai juga bila permintaan senyap lebih dulu
+        // selesai sebelum permintaan awal (mis. focus effect berjalan ulang).
+        setLoading(false);
       } catch (err) {
         if (seq !== loadSeq.current) return;
         if (!silent) {

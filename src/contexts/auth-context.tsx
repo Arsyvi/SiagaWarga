@@ -9,7 +9,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 
-import { api, ApiError, setUnauthorizedHandler, type RegisterPayload, type User } from '@/lib/api';
+import { api, ApiError, setUnauthorizedHandler, type User } from '@/lib/api';
 import { getStoredToken, setStoredToken } from '@/lib/storage';
 
 type AuthContextValue = {
@@ -17,11 +17,10 @@ type AuthContextValue = {
   user: User | null;
   /** true saat memulihkan sesi dari penyimpanan ketika aplikasi dibuka. */
   isLoading: boolean;
-  /** true saat proses masuk/daftar sedang berjalan. */
+  /** true saat proses masuk sedang berjalan. */
   isSubmitting: boolean;
   bootError: string | null;
-  login: (identifier: string, password: string) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  login: (nik: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   applyUser: (user: User) => void;
@@ -102,26 +101,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, [bootKey]);
 
-  const login = useCallback(async (identifier: string, password: string) => {
+  const login = useCallback(async (nik: string, password: string) => {
     setIsSubmitting(true);
     try {
-      const result = await api.login(identifier.trim(), password);
-      await setStoredToken(result.token);
-      tokenRef.current = result.token;
-      if (mountedRef.current) {
-        setBootError(null);
-        setToken(result.token);
-        setUser(result.user);
-      }
-    } finally {
-      if (mountedRef.current) setIsSubmitting(false);
-    }
-  }, []);
-
-  const register = useCallback(async (payload: RegisterPayload) => {
-    setIsSubmitting(true);
-    try {
-      const result = await api.register(payload);
+      const result = await api.login(nik.trim(), password);
       await setStoredToken(result.token);
       tokenRef.current = result.token;
       if (mountedRef.current) {
@@ -174,7 +157,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isSubmitting,
       bootError,
       login,
-      register,
       logout,
       refreshUser,
       applyUser,
@@ -187,7 +169,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isSubmitting,
       bootError,
       login,
-      register,
       logout,
       refreshUser,
       applyUser,

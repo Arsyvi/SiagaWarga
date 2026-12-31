@@ -2,6 +2,7 @@ import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-rou
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ResidentForm, type ResidentFormValues } from '@/components/resident-form';
 import { SuspendModal } from '@/components/suspend-modal';
 import {
   AppModal,
@@ -60,6 +61,9 @@ function WargaContent() {
 
   const [unsuspendVisible, setUnsuspendVisible] = useState(false);
   const [unsuspendError, setUnsuspendError] = useState<string | null>(null);
+
+  const [editVisible, setEditVisible] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const [roleTarget, setRoleTarget] = useState<'admin' | 'user' | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
@@ -190,6 +194,44 @@ function WargaContent() {
     }
   };
 
+  const openEdit = () => {
+    setEditError(null);
+    setNotice(null);
+    setEditVisible(true);
+  };
+
+  const closeEdit = () => {
+    if (busy) return;
+    setEditVisible(false);
+    setEditError(null);
+  };
+
+  const submitEditResident = async (values: ResidentFormValues): Promise<boolean> => {
+    if (!resident || busy) return false;
+    setBusy(true);
+    setEditError(null);
+    try {
+      const result = await api.updateResident(tokenValue, resident.id, {
+        name: values.name,
+        nik: values.nik,
+        phone: values.phone,
+        email: values.email,
+        alamat: values.alamat,
+      });
+      mergeResident(result.user);
+      setEditVisible(false);
+      setNotice(result.message);
+      return true;
+    } catch (err) {
+      setEditError(
+        err instanceof ApiError ? err.message : 'Gagal menyimpan data warga. Coba lagi.',
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const closeRole = () => {
     if (busy) return;
     setRoleTarget(null);
@@ -249,17 +291,14 @@ function WargaContent() {
   }
 
   const isSelf = resident.id === currentUser.id;
-  const differentPerumahan = resident.perumahan_id !== currentUser.perumahan_id;
 
   let restriction: string | null = null;
   if (resident.role === 'owner') {
-    restriction = 'Owner tidak dapat disuspend dan perannya tidak dapat diubah.';
+    restriction = 'Data Owner tidak dapat diubah dan perannya tidak dapat diganti.';
   } else if (isSelf) {
-    restriction = 'Anda tidak dapat mensuspend atau mengubah peran akun sendiri.';
+    restriction = 'Anda tidak dapat mengubah data, mensuspend, atau mengubah peran akun sendiri.';
   } else if (!isOwner && resident.role !== 'user') {
-    restriction = 'Admin hanya dapat mensuspend warga biasa di perumahannya sendiri.';
-  } else if (!isOwner && differentPerumahan) {
-    restriction = 'Warga ini berada di perumahan lain.';
+    restriction = 'Pak RT hanya dapat mengubah dan mensuspend warga biasa.';
   }
 
   const canModerate = restriction === null;
@@ -312,6 +351,13 @@ function WargaContent() {
           </View>
 
           <View style={styles.infoList}>
+            <InfoRow
+              icon="card-account-details-outline"
+              label="NIK"
+              value={resident.nik || '-'}
+              mono
+            />
+            <InfoRow icon="email-outline" label="Email" value={resident.email || '-'} />
             <InfoRow
               icon="cellphone"
               label="Nomor HP"
@@ -386,27 +432,37 @@ function WargaContent() {
         <View style={styles.section}>
           <SectionTitle
             title="Tindakan Pengurus"
-            subtitle="Suspend mencegah warga memakai tombol darurat sementara waktu."
+            subtitle="Perbarui data warga, atau suspend agar tidak dapat memakai tombol darurat sementara waktu."
           />
 
           {canModerate ? (
-            resident.is_suspended ? (
+            <>
               <Button
-                title="Cabut Suspend"
-                variant="success"
+                title="Edit Data Warga"
+                variant="secondary"
                 size="lg"
-                icon="lock-open-outline"
-                onPress={openUnsuspend}
+                icon="account-edit-outline"
+                onPress={openEdit}
+                testID="edit-resident-button"
               />
-            ) : (
-              <Button
-                title="Suspend Warga"
-                variant="danger"
-                size="lg"
-                icon="block-helper"
-                onPress={openSuspend}
-              />
-            )
+              {resident.is_suspended ? (
+                <Button
+                  title="Cabut Suspend"
+                  variant="success"
+                  size="lg"
+                  icon="lock-open-outline"
+                  onPress={openUnsuspend}
+                />
+              ) : (
+                <Button
+                  title="Suspend Warga"
+                  variant="danger"
+                  size="lg"
+                  icon="block-helper"
+                  onPress={openSuspend}
+                />
+              )}
+            </>
           ) : (
             <View style={styles.noteCard}>
               <Icon name="information-outline" size={20} color={colors.onSurfaceVariant} />
@@ -421,12 +477,12 @@ function WargaContent() {
               </Text>
               <Text style={styles.roleDescription}>
                 {resident.role === 'admin'
-                  ? 'Cabut peran Admin agar warga ini kembali menjadi Warga biasa.'
-                  : 'Jadikan warga ini Admin agar dapat mensuspend warga dan mengelola data perumahan.'}
+                  ? 'Cabut peran Pak RT agar warga ini kembali menjadi Warga biasa.'
+                  : 'Jadikan warga ini Pak RT agar dapat mensuspend warga serta menambah dan mengubah data warga.'}
               </Text>
               {resident.role === 'admin' ? (
                 <Button
-                  title="Cabut Peran Admin"
+                  title="Cabut Peran Pak RT"
                   variant="warning"
                   size="md"
                   icon="shield-remove"
@@ -438,7 +494,7 @@ function WargaContent() {
                 />
               ) : (
                 <Button
-                  title="Jadikan Admin"
+                  title="Jadikan Pak RT"
                   variant="primary"
                   size="md"
                   icon="shield-account"
@@ -453,6 +509,34 @@ function WargaContent() {
           ) : null}
         </View>
       </ScrollView>
+
+      {/* Modal edit data warga */}
+      <AppModal
+        visible={editVisible}
+        onClose={closeEdit}
+        dismissible={!busy}
+        title="Edit Data Warga"
+        subtitle="Perbarui data warga. Perubahan langsung tersimpan di data perumahan.">
+        {editVisible && resident ? (
+          <ResidentForm
+            mode="edit"
+            initialValues={{
+              name: resident.name,
+              nik: resident.nik ?? '',
+              phone: resident.phone ?? '',
+              email: resident.email ?? '',
+              alamat: resident.alamat ?? '',
+            }}
+            perumahanName={resident.perumahan?.nama ?? 'Perumahan Anda'}
+            busy={busy}
+            error={editError}
+            onClearError={() => setEditError(null)}
+            onSubmit={submitEditResident}
+            onCancel={closeEdit}
+            submitLabel="Simpan Perubahan"
+          />
+        ) : null}
+      </AppModal>
 
       {suspendVisible ? (
         <SuspendModal
@@ -512,8 +596,8 @@ function WargaContent() {
         title="Apakah Anda yakin?"
         subtitle={
           roleTarget === 'admin'
-            ? `${resident.name} akan menjadi Admin dan dapat mensuspend warga serta mengelola data perumahan.`
-            : `${resident.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Admin.`
+            ? `${resident.name} akan menjadi Pak RT dan dapat mensuspend warga serta menambah dan mengubah data warga.`
+            : `${resident.name} akan kembali menjadi Warga biasa dan kehilangan akses Panel Pak RT.`
         }>
         {roleError ? <Banner tone="danger" message={roleError} /> : null}
         <ModalActions>

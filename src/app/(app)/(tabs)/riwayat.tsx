@@ -25,9 +25,13 @@ import {
   type EmergencyListResponse,
   type HistoryScope,
 } from '@/lib/api';
-import { formatHistoryTime } from '@/lib/format';
+import { formatDayHeading, formatTimeWib, wibDayKey } from '@/lib/format';
 
 const PAGE_SIZE = 15;
+
+type HistoryRow =
+  | { type: 'header'; key: string; label: string; count: number }
+  | { type: 'item'; key: string; item: Emergency };
 
 const SCOPE_OPTIONS: { value: HistoryScope; label: string }[] = [
   { value: 'all', label: 'Semua' },
@@ -198,10 +202,52 @@ export default function HistoryScreen() {
     });
   }, [items, search, user?.name]);
 
-  const renderItem = ({ item }: { item: Emergency }) => {
-    const personName = item.is_mine
-      ? `Anda (${user?.name ?? 'Warga'})`
-      : (item.user?.name ?? 'Warga');
+  // Kelompokkan riwayat per hari (WIB): "Hari Ini", "Kemarin", "29 Desember", dst.
+  const rows = useMemo<HistoryRow[]>(() => {
+    const result: HistoryRow[] = [];
+    let currentDay: string | null = null;
+    let headerIndex = -1;
+
+    for (const item of filteredItems) {
+      const dayKey = wibDayKey(item.triggered_at);
+      if (dayKey !== currentDay) {
+        currentDay = dayKey;
+        headerIndex = result.length;
+        result.push({
+          type: 'header',
+          key: `header-${dayKey}`,
+          label: formatDayHeading(item.triggered_at),
+          count: 1,
+        });
+      } else if (headerIndex >= 0) {
+        const header = result[headerIndex];
+        if (header.type === 'header') {
+          result[headerIndex] = { ...header, count: header.count + 1 };
+        }
+      }
+      result.push({ type: 'item', key: `item-${item.id}`, item });
+    }
+
+    return result;
+  }, [filteredItems]);
+
+  const renderItem = ({ item: row, index }: { item: HistoryRow; index: number }) => {
+    if (row.type === 'header') {
+      return (
+        <View style={[styles.dayHeader, index > 0 ? styles.dayHeaderSpaced : null]}>
+          <View style={styles.dayHeaderLeft}>
+            <View style={styles.dayIcon}>
+              <Icon name="calendar-outline" size={15} color={colors.primary} />
+            </View>
+            <Text style={styles.dayTitle}>{row.label}</Text>
+          </View>
+          <Text style={styles.dayCount}>{row.count} panggilan</Text>
+        </View>
+      );
+    }
+
+    const item = row.item;
+    const personName = item.is_mine ? 'Anda' : (item.user?.name ?? 'Warga');
     const iconName = item.is_mine ? 'alarm-light' : item.is_active ? 'bullhorn' : 'bell-ring';
     const iconBg = item.is_mine
       ? colors.dangerSoft
@@ -243,7 +289,7 @@ export default function HistoryScreen() {
             {item.user?.alamat ?? item.perumahan?.nama ?? '-'}
             {item.is_mine ? ' • Panic Saya' : ''}
           </Text>
-          <Text style={styles.metaTime}>{formatHistoryTime(item.triggered_at)}</Text>
+          <Text style={styles.metaTime}>{formatTimeWib(item.triggered_at)}</Text>
         </View>
       </Card>
     );
@@ -383,14 +429,13 @@ export default function HistoryScreen() {
 
       <FlatList
         style={styles.flex}
-        data={filteredItems}
-        keyExtractor={(item) => String(item.id)}
+        data={rows}
+        keyExtractor={(row) => row.key}
         renderItem={renderItem}
         contentContainerStyle={[
           styles.listContent,
-          filteredItems.length === 0 ? styles.listContentEmpty : null,
+          rows.length === 0 ? styles.listContentEmpty : null,
         ]}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={listEmpty}
         ListFooterComponent={listFooter}
         showsVerticalScrollIndicator={false}
@@ -442,10 +487,45 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   listContentEmpty: { flexGrow: 1, justifyContent: 'center' },
-  separator: { height: 8 },
   errorBox: { gap: 12, paddingVertical: 12 },
 
-  card: { gap: 8, padding: 16 },
+  dayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingBottom: 8,
+  },
+  dayHeaderSpaced: { paddingTop: 12 },
+  dayHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  dayIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayTitle: {
+    ...typography.titleMd,
+    color: colors.onSurface,
+    flexShrink: 1,
+  },
+  dayCount: {
+    ...typography.labelSm,
+    color: colors.onSurfaceVariant,
+    flexShrink: 0,
+  },
+
+  card: { gap: 8, padding: 16, marginBottom: 8 },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',

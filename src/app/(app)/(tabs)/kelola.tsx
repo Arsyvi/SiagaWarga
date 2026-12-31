@@ -1,16 +1,8 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { PerumahanPanel } from '@/components/perumahan-panel';
+import { ResidentForm, type ResidentFormValues } from '@/components/resident-form';
 import { SuspendModal } from '@/components/suspend-modal';
 import {
   AppModal,
@@ -18,7 +10,6 @@ import {
   Banner,
   Button,
   EmptyState,
-  FilterChip,
   Icon,
   LoadingView,
   ModalActions,
@@ -31,7 +22,7 @@ import {
 } from '@/components/ui';
 import { colors, fonts, radius, typography } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
-import { api, ApiError, type Perumahan, type User } from '@/lib/api';
+import { api, ApiError, type User } from '@/lib/api';
 import {
   formatDateTimeWib,
   isStaffRole,
@@ -39,14 +30,14 @@ import {
   roleLabel,
 } from '@/lib/format';
 
-type AdminTab = 'warga' | 'perumahan';
+type AdminTab = 'warga' | 'tambah';
 
 function canModerateResident(resident: User, currentUser: User): boolean {
   if (resident.id === currentUser.id) return false;
   if (resident.role === 'owner') return false;
   if (currentUser.role === 'owner') return true;
   if (currentUser.role === 'admin') {
-    return resident.role === 'user' && resident.perumahan_id === currentUser.perumahan_id;
+    return resident.role === 'user';
   }
   return false;
 }
@@ -69,16 +60,16 @@ function KelolaContent() {
 
   const [tab, setTab] = useState<AdminTab>('warga');
   const [residents, setResidents] = useState<User[]>([]);
-  const [perumahanList, setPerumahanList] = useState<Perumahan[]>([]);
-  const [selectedPerumahanId, setSelectedPerumahanId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
-  const [panelReload, setPanelReload] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const [suspendTarget, setSuspendTarget] = useState<User | null>(null);
   const [suspendBusy, setSuspendBusy] = useState(false);
@@ -90,32 +81,17 @@ function KelolaContent() {
 
   const seqRef = useRef(0);
   const loadedRef = useRef(false);
-  const contentScrollRef = useRef<ScrollViewInstance>(null);
-
-  const scrollToForm = () => {
-    contentScrollRef.current?.scrollTo({ y: 0, animated: true });
-  };
 
   const load = useCallback(
-    async (mode: 'initial' | 'refresh' | 'silent') => {
+    async (mode: 'refresh' | 'silent') => {
       const seq = ++seqRef.current;
-      if (mode === 'initial') {
-        loadedRef.current = false;
-        setLoading(true);
-      }
       if (mode === 'refresh') setRefreshing(true);
       setError(null);
 
       try {
-        const [residentList, perumahanData] = await Promise.all([
-          api.getResidents(tokenValue, {
-            perumahanId: isOwner ? selectedPerumahanId : null,
-          }),
-          api.getAdminPerumahan(tokenValue),
-        ]);
+        const list = await api.getResidents(tokenValue);
         if (seq !== seqRef.current) return;
-        setResidents(residentList);
-        setPerumahanList(perumahanData);
+        setResidents(list);
         loadedRef.current = true;
       } catch (err) {
         if (seq !== seqRef.current) return;
@@ -129,25 +105,19 @@ function KelolaContent() {
         }
       }
     },
-    [tokenValue, isOwner, selectedPerumahanId],
+    [tokenValue],
   );
 
-  // Muat data awal & setiap filter perumahan berubah (setState hanya setelah await).
+  // Muat data awal dan saat tombol "Coba Lagi" ditekan (setState hanya setelah await).
   useEffect(() => {
     let cancelled = false;
     const seq = ++seqRef.current;
 
     const run = async () => {
       try {
-        const [residentList, perumahanData] = await Promise.all([
-          api.getResidents(tokenValue, {
-            perumahanId: isOwner ? selectedPerumahanId : null,
-          }),
-          api.getAdminPerumahan(tokenValue),
-        ]);
+        const list = await api.getResidents(tokenValue);
         if (cancelled || seq !== seqRef.current) return;
-        setResidents(residentList);
-        setPerumahanList(perumahanData);
+        setResidents(list);
         setError(null);
         loadedRef.current = true;
       } catch (err) {
@@ -162,37 +132,53 @@ function KelolaContent() {
     return () => {
       cancelled = true;
     };
-  }, [tokenValue, isOwner, selectedPerumahanId, retryKey]);
+  }, [tokenValue, reloadKey]);
 
   useFocusEffect(
     useCallback(() => {
       void refreshUser();
       if (loadedRef.current) void load('silent');
+      return () => {
+        seqRef.current += 1;
+      };
     }, [load, refreshUser]),
   );
-
-  const changePerumahan = (next: number | null) => {
-    if (next === selectedPerumahanId) return;
-    seqRef.current += 1;
-    loadedRef.current = false;
-    setSelectedPerumahanId(next);
-    setResidents([]);
-    setLoading(true);
-    setRefreshing(false);
-    setError(null);
-    setNotice(null);
-  };
 
   const filteredResidents = (() => {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return residents;
     return residents.filter((item) =>
-      [item.name, item.phone, item.alamat ?? '', item.perumahan?.nama ?? '']
+      [item.name, item.nik ?? '', item.email ?? '', item.phone, item.alamat ?? '']
         .join(' ')
         .toLowerCase()
         .includes(keyword),
     );
   })();
+
+  const submitCreateResident = async (values: ResidentFormValues): Promise<boolean> => {
+    if (createBusy) return false;
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      const result = await api.createResident(tokenValue, {
+        name: values.name,
+        nik: values.nik,
+        phone: values.phone,
+        email: values.email,
+        alamat: values.alamat,
+      });
+      setNotice(result.message);
+      void load('silent');
+      return true;
+    } catch (err) {
+      setCreateError(
+        err instanceof ApiError ? err.message : 'Gagal menambah data warga. Coba lagi.',
+      );
+      return false;
+    } finally {
+      setCreateBusy(false);
+    }
+  };
 
   const mergeResident = (updated: User) => {
     setResidents((current) =>
@@ -300,7 +286,7 @@ function KelolaContent() {
               {isSelf ? ' (Anda)' : ''}
             </Text>
             <Text style={styles.residentAddress} numberOfLines={1}>
-              {resident.alamat ?? resident.perumahan?.nama ?? '-'}
+              {resident.alamat ?? '-'}
             </Text>
           </Pressable>
           <Badge
@@ -369,15 +355,13 @@ function KelolaContent() {
     );
   };
 
-  const perumahanName = isOwner
-    ? 'Semua Perumahan'
-    : (currentUser.perumahan?.nama ?? 'Perumahan Anda');
+  const perumahanName = currentUser.perumahan?.nama ?? 'Perumahan Anda';
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
-        title="Panel Admin"
-        subtitle={isOwner ? 'Semua Perumahan • Owner' : perumahanName}
+        title="Panel Pak RT"
+        subtitle={perumahanName}
         right={
           <Pressable
             onPress={() => router.dismissTo('/')}
@@ -397,19 +381,19 @@ function KelolaContent() {
         <SegmentedControl
           options={[
             { value: 'warga', label: 'Warga & Suspend' },
-            { value: 'perumahan', label: 'Data Perumahan' },
+            { value: 'tambah', label: 'Tambah Data Warga' },
           ]}
           value={tab}
           onChange={(next) => {
             setTab(next);
             setNotice(null);
+            setCreateError(null);
           }}
         />
       </View>
 
       {tab === 'warga' ? (
         <ScrollView
-          ref={contentScrollRef}
           style={styles.flex}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
@@ -419,7 +403,6 @@ function KelolaContent() {
               refreshing={refreshing}
               onRefresh={() => {
                 void load('refresh');
-                setPanelReload((value) => value + 1);
               }}
               colors={[colors.primary]}
               tintColor={colors.primary}
@@ -438,9 +421,13 @@ function KelolaContent() {
                   size="sm"
                   icon="refresh"
                   onPress={() => {
+                    loadedRef.current = false;
+                    setResidents([]);
                     setLoading(true);
+                    setRefreshing(false);
                     setError(null);
-                    setRetryKey((value) => value + 1);
+                    setNotice(null);
+                    setReloadKey((value) => value + 1);
                   }}
                 />
               }
@@ -450,29 +437,8 @@ function KelolaContent() {
           <SearchField
             value={search}
             onChangeText={setSearch}
-            placeholder="Cari nama warga atau alamat..."
+            placeholder="Cari nama, NIK, email, atau alamat..."
           />
-
-          {isOwner ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipsRow}>
-              <FilterChip
-                label="Semua Perumahan"
-                active={selectedPerumahanId === null}
-                onPress={() => changePerumahan(null)}
-              />
-              {perumahanList.map((item) => (
-                <FilterChip
-                  key={item.id}
-                  label={item.nama}
-                  active={selectedPerumahanId === item.id}
-                  onPress={() => changePerumahan(item.id)}
-                />
-              ))}
-            </ScrollView>
-          ) : null}
 
           {loading ? (
             <LoadingView message="Memuat data warga..." />
@@ -494,7 +460,6 @@ function KelolaContent() {
         </ScrollView>
       ) : (
         <ScrollView
-          ref={contentScrollRef}
           style={styles.flex}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
@@ -504,19 +469,28 @@ function KelolaContent() {
               refreshing={refreshing}
               onRefresh={() => {
                 void load('refresh');
-                setPanelReload((value) => value + 1);
               }}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />
           }>
-          <PerumahanPanel
-            token={tokenValue}
-            reloadSignal={panelReload}
-            onFormFocus={scrollToForm}
-            onChanged={() => {
-              void load('silent');
-            }}
+          {notice ? <Banner tone="success" message={notice} /> : null}
+
+          <View style={styles.tabIntro}>
+            <Text style={typography.headlineMd}>Tambah Data Warga</Text>
+            <Text style={styles.tabIntroText}>
+              Daftarkan warga baru ke data perumahan. NIK yang dimasukkan menjadi kata sandi awal
+              untuk masuk.
+            </Text>
+          </View>
+
+          <ResidentForm
+            mode="create"
+            perumahanName={perumahanName}
+            busy={createBusy}
+            error={createError}
+            onClearError={() => setCreateError(null)}
+            onSubmit={submitCreateResident}
           />
         </ScrollView>
       )}
@@ -524,11 +498,9 @@ function KelolaContent() {
       <ScreenFooter
         icon="shield-account"
         text={
-          isOwner
-            ? 'Akses Admin • Semua Perumahan'
-            : `Akses Admin • ${currentUser.perumahan?.nama ?? 'Perumahan Anda'}`
+          isOwner ? 'Akses Owner • Pemilik Aplikasi' : `Akses Pak RT • ${perumahanName}`
         }
-        right={isOwner ? 'OWNER' : 'ADMIN'}
+        right={isOwner ? 'OWNER' : 'PAK RT'}
       />
 
       {suspendTarget ? (
@@ -620,7 +592,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
 
-  chipsRow: { gap: 6, paddingRight: 8 },
+  tabIntro: { gap: 4, paddingTop: 2 },
+  tabIntroText: {
+    ...typography.bodyMd,
+    color: colors.onSurfaceVariant,
+  },
 
   residentList: { gap: 8 },
   residentCard: {

@@ -18,7 +18,6 @@ export default function AppLayout() {
         }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="emergency/[id]" />
-        <Stack.Screen name="perumahan" />
         <Stack.Screen name="warga/[id]" />
         <Stack.Screen name="peran" />
       </Stack>

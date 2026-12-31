@@ -26,6 +26,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'perumahan_id',
+        'nik',
         'name',
         'email',
         'phone',
@@ -88,7 +89,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Admin dan owner sama-sama boleh mengakses fitur pengurus.
+     * Pak RT (role admin) dan owner sama-sama boleh mengakses fitur pengurus.
      */
     public function isStaff(): bool
     {

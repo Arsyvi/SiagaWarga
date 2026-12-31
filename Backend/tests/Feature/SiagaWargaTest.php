@@ -13,10 +13,10 @@ class SiagaWargaTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function makePerumahan(string $nama = 'Perumahan A'): Perumahan
+    private function makePerumahan(): Perumahan
     {
         return Perumahan::create([
-            'nama' => $nama,
+            'nama' => 'Perumahan Griya Asri',
             'alamat' => 'Jl. Contoh No. 1',
             'kota' => 'Bandung',
         ]);
@@ -29,6 +29,8 @@ class SiagaWargaTest extends TestCase
 
         return User::create(array_merge([
             'name' => 'Warga '.$counter,
+            'nik' => '327301'.'000000'.str_pad((string) $counter, 4, '0', STR_PAD_LEFT),
+            'email' => 'warga'.$counter.'@example.test',
             'phone' => '08120000'.str_pad((string) $counter, 4, '0', STR_PAD_LEFT),
             'perumahan_id' => $perumahan->id,
             'alamat' => 'Blok A / No. '.$counter,
@@ -37,44 +39,200 @@ class SiagaWargaTest extends TestCase
         ], $extra));
     }
 
-    public function test_warga_bisa_daftar_login_dan_melihat_profil(): void
+    public function test_warga_bisa_login_dengan_nik_dan_mengubah_profil_terbatas(): void
     {
         $perumahan = $this->makePerumahan();
+        $nik = '3273019999990001';
 
-        $register = $this->postJson('/api/register', [
+        $user = $this->makeUser($perumahan, User::ROLE_USER, [
             'name' => 'Budi',
-            'phone' => '+62 812-0000-0099',
+            'nik' => $nik,
+            'phone' => '081200000099',
+            'email' => 'budi.lama@example.test',
+            'password' => $nik,
+        ]);
+
+        // Fitur daftar mandiri sudah dihapus: warga berasal dari data perumahan.
+        $this->postJson('/api/register', [
+            'name' => 'Budi',
+            'phone' => '081200000098',
             'perumahan_id' => $perumahan->id,
             'alamat' => 'Blok C / No. 3',
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
-        ]);
+        ])->assertNotFound();
 
-        $register->assertCreated()
-            ->assertJsonPath('user.phone', '081200000099')
-            ->assertJsonPath('user.role', 'user')
-            ->assertJsonPath('user.perumahan.nama', 'Perumahan A');
-
+        // Login memakai NIK; kata sandi awal sama dengan NIK.
         $login = $this->postJson('/api/login', [
-            'identifier' => '081200000099',
-            'password' => 'rahasia123',
+            'nik' => $nik,
+            'password' => $nik,
         ]);
-        $login->assertOk()->assertJsonStructure(['token', 'user']);
+        $login->assertOk()
+            ->assertJsonStructure(['token', 'user'])
+            ->assertJsonPath('user.nik', $nik)
+            ->assertJsonPath('user.name', 'Budi');
 
         $this->withToken($login->json('token'))
             ->getJson('/api/me')
             ->assertOk()
             ->assertJsonPath('name', 'Budi')
+            ->assertJsonPath('nik', $nik)
             ->assertJsonPath('emergencies_count', 0);
 
-        $this->postJson('/api/login', [
-            'identifier' => '081200000099',
-            'password' => 'salah',
-        ])->assertStatus(422);
+        $this->postJson('/api/login', ['nik' => $nik, 'password' => 'salah'])->assertStatus(422);
+        $this->postJson('/api/login', ['nik' => '3273019999990099', 'password' => $nik])->assertStatus(422);
+        $this->postJson('/api/login', ['nik' => '123', 'password' => $nik])->assertStatus(422);
 
-        $this->withToken($login->json('token'))->postJson('/api/logout')->assertOk();
+        // Warga hanya dapat mengubah nomor HP, email, dan alamat rumah.
+        $this->withToken($login->json('token'))
+            ->putJson('/api/profile', [
+                'phone' => '+62 812-3456-7890',
+                'email' => 'Budi.Baru@Example.com',
+                'alamat' => 'Blok C / No. 3',
+                'name' => 'Nama Diubah',
+                'nik' => '3273018888880001',
+                'perumahan_id' => 999999,
+            ])
+            ->assertOk()
+            ->assertJsonPath('phone', '081234567890')
+            ->assertJsonPath('email', 'budi.baru@example.com')
+            ->assertJsonPath('alamat', 'Blok C / No. 3')
+            ->assertJsonPath('name', 'Budi')
+            ->assertJsonPath('nik', $nik)
+            ->assertJsonPath('perumahan_id', $perumahan->id);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Budi',
+            'nik' => $nik,
+            'perumahan_id' => $perumahan->id,
+            'phone' => '081234567890',
+            'email' => 'budi.baru@example.com',
+        ]);
+
+        // Nomor HP & email milik akun lain ditolak.
+        $this->makeUser($perumahan, User::ROLE_USER, [
+            'phone' => '081211112222',
+            'email' => 'terpakai@example.test',
+        ]);
+        $this->withToken($login->json('token'))
+            ->putJson('/api/profile', ['phone' => '081211112222'])
+            ->assertStatus(422);
+        $this->withToken($login->json('token'))
+            ->putJson('/api/profile', ['email' => 'terpakai@example.test'])
+            ->assertStatus(422);
+
+        // Warga dapat mengganti kata sandi awal.
+        $this->withToken($login->json('token'))
+            ->putJson('/api/profile/password', [
+                'current_password' => $nik,
+                'password' => 'rahasia123',
+                'password_confirmation' => 'rahasia123',
+            ])
+            ->assertOk();
+
+        $this->postJson('/api/login', ['nik' => $nik, 'password' => $nik])->assertStatus(422);
+        $loginBaru = $this->postJson('/api/login', ['nik' => $nik, 'password' => 'rahasia123']);
+        $loginBaru->assertOk();
+
         $this->app['auth']->forgetGuards();
-        $this->withToken($login->json('token'))->getJson('/api/me')->assertUnauthorized();
+        $this->withToken($loginBaru->json('token'))->postJson('/api/logout')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($loginBaru->json('token'))->getJson('/api/me')->assertUnauthorized();
+    }
+
+    public function test_admin_dan_owner_bisa_tambah_dan_edit_data_warga(): void
+    {
+        $perumahan = $this->makePerumahan();
+        $owner = $this->makeUser($perumahan, User::ROLE_OWNER);
+        $admin = $this->makeUser($perumahan, User::ROLE_ADMIN);
+        $adminLain = $this->makeUser($perumahan, User::ROLE_ADMIN);
+        $warga = $this->makeUser($perumahan);
+
+        $payload = [
+            'name' => 'Warga Baru',
+            'nik' => '3273017777770001',
+            'phone' => '081277778888',
+            'email' => 'warga.baru@example.test',
+            'alamat' => 'Blok D / No. 4',
+        ];
+
+        // Warga biasa tidak boleh menambah atau mengedit data warga.
+        Sanctum::actingAs($warga);
+        $this->postJson('/api/admin/residents', $payload)->assertForbidden();
+        $this->putJson("/api/admin/residents/{$adminLain->id}", $payload)->assertForbidden();
+
+        // Pak RT (role admin) menambah warga; perumahan_id dari request diabaikan dan masuk ke satu perumahan.
+        Sanctum::actingAs($admin);
+        $create = $this->postJson('/api/admin/residents', $payload + ['perumahan_id' => 999999]);
+        $create->assertCreated()
+            ->assertJsonPath('user.name', 'Warga Baru')
+            ->assertJsonPath('user.nik', '3273017777770001')
+            ->assertJsonPath('user.role', 'user')
+            ->assertJsonPath('user.perumahan_id', $perumahan->id)
+            ->assertJsonPath('user.email', 'warga.baru@example.test');
+
+        $baruId = $create->json('user.id');
+
+        // Kata sandi awal = NIK.
+        $this->postJson('/api/login', [
+            'nik' => '3273017777770001',
+            'password' => '3273017777770001',
+        ])->assertOk()->assertJsonPath('user.id', $baruId);
+
+        // NIK, telepon, dan email duplikat ditolak.
+        $this->postJson('/api/admin/residents', $payload)->assertStatus(422)->assertJsonValidationErrors(['nik', 'phone', 'email']);
+        $this->postJson('/api/admin/residents', array_merge($payload, [
+            'nik' => '3273017777770002',
+            'phone' => '0812',
+            'email' => 'bukan-email',
+        ]))->assertStatus(422)->assertJsonValidationErrors(['phone', 'email']);
+
+        // Pak RT dapat mengedit data warga biasa.
+        $update = $this->putJson("/api/admin/residents/{$baruId}", [
+            'name' => 'Warga Baru Diperbarui',
+            'nik' => '3273017777770009',
+            'phone' => '+62 812-7777-9999',
+            'email' => 'warga.diperbarui@example.test',
+            'alamat' => 'Blok E / No. 8',
+        ]);
+        $update->assertOk()
+            ->assertJsonPath('user.name', 'Warga Baru Diperbarui')
+            ->assertJsonPath('user.nik', '3273017777770009')
+            ->assertJsonPath('user.phone', '081277779999')
+            ->assertJsonPath('user.email', 'warga.diperbarui@example.test')
+            ->assertJsonPath('user.alamat', 'Blok E / No. 8');
+
+        // Pak RT tidak dapat mengedit sesama Pak RT, Owner, atau akun sendiri.
+        $this->putJson("/api/admin/residents/{$adminLain->id}", $payload)->assertForbidden();
+        $this->putJson("/api/admin/residents/{$owner->id}", $payload)->assertForbidden();
+        $this->putJson('/api/admin/residents/'.$admin->id, $payload)->assertStatus(422);
+
+        // Owner dapat menambah warga tanpa memilih perumahan; warga otomatis masuk ke satu perumahan.
+        Sanctum::actingAs($owner);
+        $ownerCreate = $this->postJson('/api/admin/residents', array_merge($payload, [
+            'nik' => '3273017777770010',
+            'phone' => '081277770010',
+            'email' => 'warga.kedua@example.test',
+        ]));
+        $ownerCreate->assertCreated()
+            ->assertJsonPath('user.perumahan_id', $perumahan->id);
+
+        // Owner dapat mengedit data Pak RT (bukan owner) dan warga biasa.
+        $this->putJson("/api/admin/residents/{$adminLain->id}", array_merge($payload, [
+            'nik' => '3273017777770012',
+            'phone' => '081277770012',
+            'email' => 'admin.diedit@example.test',
+        ]))->assertOk()->assertJsonPath('user.name', 'Warga Baru');
+
+        // Pencarian daftar warga mencakup NIK dan email.
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/admin/residents?search=3273017777770009')
+            ->assertOk()
+            ->assertJsonPath('0.id', $baruId);
+        $this->getJson('/api/admin/residents?search=warga.diperbarui@example.test')
+            ->assertOk()
+            ->assertJsonPath('0.id', $baruId);
     }
 
     public function test_alur_panic_button_respond_dan_selesai(): void
@@ -83,7 +241,7 @@ class SiagaWargaTest extends TestCase
         $korban = $this->makeUser($perumahan, User::ROLE_USER, ['panic_message' => 'Tolong, pintu rumah saya didobrak!']);
         $tetangga = $this->makeUser($perumahan);
         $admin = $this->makeUser($perumahan, User::ROLE_ADMIN);
-        $wargaLain = $this->makeUser($this->makePerumahan('Perumahan B'));
+        $wargaLain = $this->makeUser($perumahan);
 
         Sanctum::actingAs($korban);
         $create = $this->postJson('/api/emergencies', ['category' => 'keamanan']);
@@ -113,9 +271,12 @@ class SiagaWargaTest extends TestCase
         // Warga biasa lain tidak boleh mengakhiri panggilan.
         $this->postJson("/api/emergencies/{$emergencyId}/resolve")->assertForbidden();
 
+        // Semua warga berada di satu perumahan sehingga dapat melihat panggilan yang sama.
         Sanctum::actingAs($wargaLain);
-        $this->getJson("/api/emergencies/{$emergencyId}")->assertForbidden();
-        $this->getJson('/api/emergencies/active')->assertOk()->assertJsonCount(0);
+        $this->getJson("/api/emergencies/{$emergencyId}")
+            ->assertOk()
+            ->assertJsonPath('id', $emergencyId);
+        $this->getJson('/api/emergencies/active')->assertOk()->assertJsonCount(1);
 
         Sanctum::actingAs($admin);
         $this->postJson("/api/emergencies/{$emergencyId}/resolve")
@@ -144,7 +305,7 @@ class SiagaWargaTest extends TestCase
 
         Sanctum::actingAs($admin);
 
-        // Admin tidak boleh mensuspend owner atau sesama admin.
+        // Pak RT tidak boleh mensuspend owner atau sesama Pak RT.
         $this->postJson("/api/admin/residents/{$owner->id}/suspend", ['reason' => 'Tes', 'days' => 3])->assertForbidden();
         $this->postJson("/api/admin/residents/{$adminLain->id}/suspend", ['reason' => 'Tes', 'days' => 3])->assertForbidden();
 
@@ -174,38 +335,22 @@ class SiagaWargaTest extends TestCase
         $this->postJson('/api/emergencies', ['category' => 'lainnya'])->assertCreated();
     }
 
-    public function test_admin_bisa_kelola_data_perumahan(): void
+    public function test_endpoint_kelola_perumahan_sudah_tidak_tersedia(): void
     {
         $perumahan = $this->makePerumahan();
         $admin = $this->makeUser($perumahan, User::ROLE_ADMIN);
         $warga = $this->makeUser($perumahan);
 
         Sanctum::actingAs($warga);
-        $this->getJson('/api/admin/perumahan')->assertForbidden();
-        $this->postJson('/api/admin/perumahan', ['nama' => 'X', 'alamat' => 'Y', 'kota' => 'Z'])->assertForbidden();
+        $this->getJson('/api/admin/perumahan')->assertNotFound();
+        $this->postJson('/api/admin/perumahan', ['nama' => 'X', 'alamat' => 'Y', 'kota' => 'Z'])->assertNotFound();
 
         Sanctum::actingAs($admin);
-        $this->getJson('/api/perumahan')->assertOk()->assertJsonCount(1);
-
-        $create = $this->postJson('/api/admin/perumahan', [
-            'nama' => 'Perumahan Baru',
-            'alamat' => 'Jl. Baru No. 2',
-            'kota' => 'Depok',
-        ]);
-        $create->assertCreated()->assertJsonPath('nama', 'Perumahan Baru');
-        $id = $create->json('id');
-
-        $this->putJson("/api/admin/perumahan/{$id}", [
-            'nama' => 'Perumahan Baru Sekali',
-            'alamat' => 'Jl. Baru No. 3',
-            'kota' => 'Depok',
-        ])->assertOk()->assertJsonPath('nama', 'Perumahan Baru Sekali');
-
-        $this->deleteJson("/api/admin/perumahan/{$id}")->assertOk();
-        $this->assertDatabaseMissing('perumahan', ['id' => $id]);
-
-        // Perumahan yang masih punya warga tidak boleh dihapus.
-        $this->deleteJson("/api/admin/perumahan/{$perumahan->id}")->assertStatus(422);
+        $this->getJson('/api/perumahan')->assertNotFound();
+        $this->postJson('/api/admin/perumahan', ['nama' => 'X', 'alamat' => 'Y', 'kota' => 'Z'])->assertNotFound();
+        $this->putJson("/api/admin/perumahan/{$perumahan->id}", ['nama' => 'X', 'alamat' => 'Y', 'kota' => 'Z'])->assertNotFound();
+        $this->deleteJson("/api/admin/perumahan/{$perumahan->id}")->assertNotFound();
+        $this->assertDatabaseCount('perumahan', 1);
     }
 
     public function test_owner_bisa_mengatur_peran_admin(): void
@@ -219,13 +364,15 @@ class SiagaWargaTest extends TestCase
         $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'admin'])->assertForbidden();
 
         Sanctum::actingAs($owner);
-        $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'admin'])
-            ->assertOk()
+        $promote = $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'admin']);
+        $promote->assertOk()
             ->assertJsonPath('user.role', 'admin');
+        $this->assertStringContainsString('Pak RT', (string) $promote->json('message'));
 
-        $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'user'])
-            ->assertOk()
+        $demote = $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'user']);
+        $demote->assertOk()
             ->assertJsonPath('user.role', 'user');
+        $this->assertStringContainsString('Warga', (string) $demote->json('message'));
 
         $this->putJson("/api/owner/users/{$warga->id}/role", ['role' => 'owner'])->assertStatus(422);
         $this->putJson("/api/owner/users/{$owner->id}/role", ['role' => 'admin'])->assertForbidden();

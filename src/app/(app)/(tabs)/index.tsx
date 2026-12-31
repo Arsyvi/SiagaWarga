@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 
 import {
-  AppModal,
   Badge,
   Banner,
   BrandLogo,
@@ -20,40 +19,36 @@ import {
   Icon,
   Screen,
   ScreenFooter,
-  TextField,
 } from '@/components/ui';
 import { colors, fonts, radius, shadow, typography } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { useEmergencies } from '@/contexts/emergency-context';
-import { api, ApiError, type Emergency, type EmergencyCategory } from '@/lib/api';
+import { api, ApiError, type Emergency } from '@/lib/api';
 import {
   CATEGORY_META,
-  CATEGORY_ORDER,
   DEFAULT_PANIC_MESSAGES,
   formatDateTimeWib,
   initialsOf,
   timeAgo,
 } from '@/lib/format';
 
-const MESSAGE_MAX = 500;
 const DRAFT_MAX = 120;
+/** Pelindung kaca menutup otomatis bila tombol tidak ditekan lagi. */
+const GLASS_AUTO_CLOSE_SECONDS = 5;
 
 export default function HomeScreen() {
   const { user, token, refreshUser } = useAuth();
   const { ownActive, otherActives, loadingActive, refreshActive } = useEmergencies();
 
   const [actionError, setActionError] = useState<string | null>(null);
-
-  const [modalVisible, setModalVisible] = useState(false);
-  const [category, setCategory] = useState<EmergencyCategory>('keamanan');
-  const [message, setMessage] = useState('');
-  const [messageEdited, setMessageEdited] = useState(false);
-  const [panicError, setPanicError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
 
   const [glassOpen, setGlassOpen] = useState(false);
+  const [glassCountdown, setGlassCountdown] = useState(0);
   const [glassAnim] = useState(() => new Animated.Value(0));
+  const autoCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [draftMessage, setDraftMessage] = useState('');
   const [draftFocused, setDraftFocused] = useState(false);
@@ -65,25 +60,43 @@ export default function HomeScreen() {
     }, [refreshUser, refreshActive]),
   );
 
+  useEffect(
+    () => () => {
+      if (autoCloseRef.current) clearTimeout(autoCloseRef.current);
+      if (countdownRef.current) clearInterval(countdownRef.current);
+    },
+    [],
+  );
+
   if (!user || !token) return null;
 
   const suspended = user.is_suspended;
   const customMessage = (user.panic_message ?? '').trim();
   const activeMessageLabel =
-    draftMessage.trim() || customMessage || 'Butuh Bantuan Segera (Darurat)';
+    draftMessage.trim() || customMessage || DEFAULT_PANIC_MESSAGES.lainnya;
 
-  const openGlass = () => {
-    setGlassOpen(true);
-    Animated.timing(glassAnim, {
-      toValue: 1,
-      duration: 220,
-      easing: Easing.out(Easing.ease),
-      useNativeDriver: false,
-    }).start();
+  const clearGlassTimers = () => {
+    if (autoCloseRef.current) {
+      clearTimeout(autoCloseRef.current);
+      autoCloseRef.current = null;
+    }
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+      countdownRef.current = null;
+    }
+  };
+
+  const resetGlass = () => {
+    clearGlassTimers();
+    setGlassOpen(false);
+    setGlassCountdown(0);
+    glassAnim.setValue(0);
   };
 
   const closeGlass = () => {
+    clearGlassTimers();
     setGlassOpen(false);
+    setGlassCountdown(0);
     Animated.timing(glassAnim, {
       toValue: 0,
       duration: 200,
@@ -92,74 +105,62 @@ export default function HomeScreen() {
     }).start();
   };
 
-  const openPanicModal = () => {
-    if (suspended) return;
-    setCategory('keamanan');
-    const preset = draftMessage.trim() || customMessage;
-    setMessage(preset || DEFAULT_PANIC_MESSAGES.keamanan);
-    setMessageEdited(Boolean(preset));
-    setPanicError(null);
+  const openGlass = () => {
+    if (suspended || sendingRef.current) return;
+    clearGlassTimers();
     setActionError(null);
-    setModalVisible(true);
+    setGlassOpen(true);
+    setGlassCountdown(GLASS_AUTO_CLOSE_SECONDS);
+    Animated.timing(glassAnim, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: false,
+    }).start();
+
+    // Jika warga tidak menekan tombol lagi dalam 5 detik, pelindung menutup sendiri.
+    autoCloseRef.current = setTimeout(() => {
+      closeGlass();
+    }, GLASS_AUTO_CLOSE_SECONDS * 1000);
+    countdownRef.current = setInterval(() => {
+      setGlassCountdown((value) => (value > 1 ? value - 1 : 0));
+    }, 1000);
   };
 
-  const closePanicModal = () => {
-    if (sending) return;
-    setModalVisible(false);
-    setPanicError(null);
-  };
-
-  const selectCategory = (next: EmergencyCategory) => {
-    setCategory(next);
-    setPanicError(null);
-    if (!messageEdited) {
-      setMessage(DEFAULT_PANIC_MESSAGES[next]);
-    }
-  };
-
-  const sendPanic = async () => {
-    if (sendingRef.current) return;
-    const trimmed = message.trim();
-    if (!trimmed) {
-      setPanicError('Pesan darurat tidak boleh kosong. Tuliskan pesan singkat untuk warga.');
-      return;
-    }
-    if (trimmed.length > MESSAGE_MAX) {
-      setPanicError(`Pesan darurat maksimal ${MESSAGE_MAX} karakter.`);
-      return;
-    }
-
+  // Tekanan kedua langsung mengirim panggilan darurat tanpa menu konfirmasi.
+  const triggerPanic = async () => {
+    if (!glassOpen || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
-    setPanicError(null);
+    setActionError(null);
+    clearGlassTimers();
+
     try {
-      const emergency = await api.triggerEmergency(token, { category, message: trimmed });
-      setModalVisible(false);
-      setGlassOpen(false);
-      glassAnim.setValue(0);
+      const emergency = await api.triggerEmergency(token, {
+        category: 'lainnya',
+        message: activeMessageLabel,
+      });
+      resetGlass();
       void refreshActive();
       void refreshUser();
       router.push({ pathname: '/emergency/[id]', params: { id: String(emergency.id) } });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.data?.emergency) {
         // Masih ada panggilan aktif milik sendiri: langsung buka detailnya.
-        setModalVisible(false);
-        setGlassOpen(false);
-        glassAnim.setValue(0);
+        resetGlass();
         void refreshActive();
         router.push({
           pathname: '/emergency/[id]',
           params: { id: String(err.data.emergency.id) },
         });
       } else if (err instanceof ApiError && err.status === 403) {
-        setModalVisible(false);
-        setGlassOpen(false);
-        glassAnim.setValue(0);
+        resetGlass();
         setActionError(err.message);
         void refreshUser();
         void refreshActive();
       } else {
-        setPanicError(
+        resetGlass();
+        setActionError(
           err instanceof ApiError ? err.message : 'Gagal mengirim panggilan darurat. Coba lagi.',
         );
       }
@@ -197,7 +198,7 @@ export default function HomeScreen() {
             dot: colors.warning,
             label: `${otherActives.length} panggilan warga aktif`,
           }
-        : { tone: 'success' as const, dot: colors.success, label: 'Warga & Linmas Siaga' };
+        : { tone: 'success' as const, dot: colors.success, label: 'Warga & Pak RT Siaga' };
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -364,24 +365,34 @@ export default function HomeScreen() {
                   <>
                     <Pressable
                       onPress={() => {
-                        if (glassOpen) openPanicModal();
+                        if (sendingRef.current) return;
+                        if (glassOpen) void triggerPanic();
                         else openGlass();
                       }}
-                      disabled={!glassOpen}
+                      disabled={!glassOpen || sending}
                       accessibilityRole="button"
                       accessibilityLabel={
                         glassOpen
-                          ? 'Tombol darurat. Tekan untuk membuka konfirmasi.'
+                          ? 'Tombol darurat. Tekan untuk langsung mengirim panggilan darurat.'
                           : 'Tombol darurat di balik pelindung kaca'
                       }
+                      accessibilityState={{ disabled: !glassOpen || sending, busy: sending }}
                       testID="panic-button"
                       style={({ pressed }) => [
                         styles.panicButton,
-                        pressed && glassOpen ? { backgroundColor: colors.primaryContainer } : null,
+                        pressed && glassOpen && !sending
+                          ? { backgroundColor: colors.primaryContainer }
+                          : null,
                       ]}>
-                      <Icon name="alarm-light" size={40} color="#FFFFFF" />
+                      {sending ? (
+                        <Icon name="loading" size={38} color="#FFFFFF" />
+                      ) : (
+                        <Icon name="alarm-light" size={40} color="#FFFFFF" />
+                      )}
                       <Text style={styles.panicTitle}>DARURAT</Text>
-                      <Text style={styles.panicSub}>Tekan 2x aktifkan</Text>
+                      <Text style={styles.panicSub}>
+                        {sending ? 'Mengirim panggilan...' : 'Tekan 2x aktifkan'}
+                      </Text>
                     </Pressable>
 
                     <Animated.View
@@ -406,6 +417,15 @@ export default function HomeScreen() {
                   </>
                 )}
               </View>
+
+              {!suspended && glassOpen ? (
+                <View style={styles.glassTimerRow} accessibilityLiveRegion="polite">
+                  <Icon name="clock-outline" size={14} color={colors.warningDark} />
+                  <Text style={styles.glassTimerText}>
+                    Otomatis menutup dalam {Math.max(1, glassCountdown)} dtk
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.messagePill}>
@@ -466,83 +486,6 @@ export default function HomeScreen() {
       </ScrollView>
 
       <ScreenFooter text={locationText} right="GPS AKTIF" />
-
-      {/* Modal konfirmasi tombol darurat */}
-      <AppModal
-        visible={modalVisible}
-        onClose={closePanicModal}
-        dismissible={!sending}
-        title="Konfirmasi Panggilan Darurat"
-        subtitle="Pilih jenis darurat. Semua warga di perumahan Anda akan segera menerima panggilan.">
-        {panicError ? <Banner tone="danger" message={panicError} /> : null}
-
-        <View style={styles.fieldGroup}>
-          <Text style={styles.modalFieldLabel}>Jenis Darurat</Text>
-          <View style={styles.categoryGrid}>
-            {CATEGORY_ORDER.map((key) => {
-              const meta = CATEGORY_META[key];
-              const active = key === category;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => selectCategory(key)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={({ pressed }) => [
-                    styles.categoryOption,
-                    active ? styles.categoryOptionActive : null,
-                    pressed ? { opacity: 0.85 } : null,
-                  ]}>
-                  <View
-                    style={[
-                      styles.categoryIcon,
-                      active ? styles.categoryIconActive : null,
-                    ]}>
-                    <Icon
-                      name={meta.icon}
-                      size={20}
-                      color={active ? '#FFFFFF' : colors.onSurfaceVariant}
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.categoryLabel,
-                      active ? styles.categoryLabelActive : null,
-                    ]}>
-                    {meta.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <TextField
-          label="Pesan untuk Warga"
-          value={message}
-          onChangeText={(text) => {
-            setMessage(text);
-            setMessageEdited(true);
-            if (panicError) setPanicError(null);
-          }}
-          placeholder="Tuliskan pesan singkat tentang kondisi darurat Anda"
-          multiline
-          maxLength={MESSAGE_MAX}
-          helper={`${message.length}/${MESSAGE_MAX} karakter. Pesan bisa diubah sebelum dikirim.`}
-        />
-
-        <Button
-          title="Kirim Panggilan Darurat"
-          variant="panic"
-          size="lg"
-          icon="alarm-light"
-          loading={sending}
-          onPress={() => {
-            void sendPanic();
-          }}
-        />
-        <Button title="Batal" variant="secondary" disabled={sending} onPress={closePanicModal} />
-      </AppModal>
     </Screen>
   );
 }
@@ -732,6 +675,20 @@ const styles = StyleSheet.create({
     ...typography.labelSm,
     color: colors.onSurfaceVariant,
   },
+  glassTimerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.warningSoft,
+  },
+  glassTimerText: {
+    ...typography.labelSm,
+    color: colors.warningDark,
+  },
   buttonWell: {
     width: 176,
     height: 176,
@@ -885,49 +842,4 @@ const styles = StyleSheet.create({
     ...typography.labelSm,
     color: colors.primary,
   },
-
-  fieldGroup: { gap: 8 },
-  modalFieldLabel: {
-    ...typography.labelMd,
-    color: colors.onSurfaceVariant,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryOption: {
-    width: '48%',
-    flexGrow: 1,
-    flexBasis: '46%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 60,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surface,
-  },
-  categoryOptionActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surfaceContainerLow,
-  },
-  categoryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceContainerHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryIconActive: { backgroundColor: colors.primary },
-  categoryLabel: {
-    flex: 1,
-    ...typography.label,
-    color: colors.text,
-  },
-  categoryLabelActive: { color: colors.primary },
 });

@@ -7,7 +7,7 @@ import { colors, fonts, shadow, typography } from '@/constants/theme';
 
 /**
  * Layar pembuka sesuai desain Stitch "Pembukaan SiagaWarga":
- * logo berdenyut di tengah, label desa di atas, indikator progres di bawah.
+ * logo berdenyut di tengah, label perumahan di atas, indikator progres di bawah.
  */
 export function SplashView({ message = 'Menyiapkan jaringan siaga...' }: { message?: string }) {
   const [pulse] = useState(() => new Animated.Value(0));
@@ -53,7 +53,7 @@ export function SplashView({ message = 'Menyiapkan jaringan siaga...' }: { messa
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.topTag}>
-        <Text style={styles.topTagText}>DESA SUKAMAJU • RT 04</Text>
+        <Text style={styles.topTagText}>PERUMAHAN GRIYA ASRI</Text>
       </View>
 
       <View style={styles.center}>
@@ -69,7 +69,7 @@ export function SplashView({ message = 'Menyiapkan jaringan siaga...' }: { messa
 
         <View style={styles.titleWrap}>
           <Text style={[typography.displayLgMobile, styles.brandTitle]}>SiagaWarga</Text>
-          <Text style={styles.tagline}>Tombol Darurat &amp; Siaga Warga Desa</Text>
+          <Text style={styles.tagline}>Tombol Darurat &amp; Siaga Warga Perumahan</Text>
         </View>
       </View>
 

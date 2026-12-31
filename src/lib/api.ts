@@ -11,19 +11,12 @@ export type Perumahan = {
   nama: string;
   alamat: string;
   kota: string;
-  users_count?: number;
-  emergencies_count?: number;
   created_at?: string;
-};
-
-export type PerumahanPayload = {
-  nama: string;
-  alamat: string;
-  kota: string;
 };
 
 export type User = {
   id: number;
+  nik: string | null;
   name: string;
   email: string | null;
   phone: string;
@@ -90,17 +83,17 @@ export type AuthResponse = {
   user: User;
 };
 
-export type RegisterPayload = {
+export type ResidentPayload = {
   name: string;
+  nik: string;
   phone: string;
-  perumahan_id: number;
+  email: string;
   alamat: string;
-  password: string;
-  password_confirmation: string;
 };
 
 export type ProfilePayload = {
-  name?: string;
+  phone?: string;
+  email?: string;
   alamat?: string;
   panic_message?: string | null;
 };
@@ -230,15 +223,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 }
 
 export const api = {
-  login: (identifier: string, password: string) =>
+  login: (nik: string, password: string) =>
     request<AuthResponse>('/login', {
       method: 'POST',
-      body: { identifier, password },
+      body: { nik, password },
       skipAuthHandler: true,
     }),
-
-  register: (payload: RegisterPayload) =>
-    request<AuthResponse>('/register', { method: 'POST', body: payload, skipAuthHandler: true }),
 
   me: (token: string) => request<User>('/me', { token }),
 
@@ -253,8 +243,6 @@ export const api = {
     payload: { current_password: string; password: string; password_confirmation: string },
   ) =>
     request<{ message: string }>('/profile/password', { method: 'PUT', token, body: payload }),
-
-  getPublicPerumahan: () => request<Perumahan[]>('/perumahan'),
 
   getActiveEmergencies: (token: string) => request<Emergency[]>('/emergencies/active', { token }),
 
@@ -285,11 +273,21 @@ export const api = {
   resolveEmergency: (token: string, id: number) =>
     request<Emergency>(`/emergencies/${id}/resolve`, { method: 'POST', token }),
 
-  getResidents: (token: string, params: { perumahanId?: number | null } = {}) =>
-    request<User[]>(
-      `/admin/residents${params.perumahanId ? `?perumahan_id=${params.perumahanId}` : ''}`,
-      { token },
-    ),
+  getResidents: (token: string) => request<User[]>('/admin/residents', { token }),
+
+  createResident: (token: string, payload: ResidentPayload) =>
+    request<{ message: string; user: User }>('/admin/residents', {
+      method: 'POST',
+      token,
+      body: payload,
+    }),
+
+  updateResident: (token: string, userId: number, payload: ResidentPayload) =>
+    request<{ message: string; user: User }>(`/admin/residents/${userId}`, {
+      method: 'PUT',
+      token,
+      body: payload,
+    }),
 
   suspendResident: (token: string, userId: number, payload: { reason: string; days: number }) =>
     request<{ message: string; user: User }>(`/admin/residents/${userId}/suspend`, {
@@ -303,17 +301,6 @@ export const api = {
       method: 'DELETE',
       token,
     }),
-
-  getAdminPerumahan: (token: string) => request<Perumahan[]>('/admin/perumahan', { token }),
-
-  createPerumahan: (token: string, payload: PerumahanPayload) =>
-    request<Perumahan>('/admin/perumahan', { method: 'POST', token, body: payload }),
-
-  updatePerumahan: (token: string, id: number, payload: PerumahanPayload) =>
-    request<Perumahan>(`/admin/perumahan/${id}`, { method: 'PUT', token, body: payload }),
-
-  deletePerumahan: (token: string, id: number) =>
-    request<{ message: string }>(`/admin/perumahan/${id}`, { method: 'DELETE', token }),
 
   updateUserRole: (token: string, userId: number, role: 'admin' | 'user') =>
     request<{ message: string; user: User }>(`/owner/users/${userId}/role`, {
